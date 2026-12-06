@@ -27,7 +27,7 @@ jobs:
       - name: Keep line endings as committed (the dsp56300 patch must apply)
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Linux packages
         if: runner.os == 'Linux'
@@ -115,7 +115,7 @@ jobs:
             done
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Box4-${{ matrix.name }}
           path: out
@@ -131,7 +131,7 @@ jobs:
             zip -r -y -q ../Box4-${{ matrix.name }}.zip .
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-${{ matrix.name }}
           path: Box4-${{ matrix.name }}.zip
