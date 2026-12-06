@@ -3,6 +3,12 @@
 What changed for people who use Box4, newest first. Each release has one section, `## <version> (<date>)`;
 its text becomes the release notes.
 
+## 0.2.1 (2026-12-06)
+
+- Fixed on Linux: on most systems the Box4 window stayed empty, so there was no pedal and no way to add firmware. The pedal now appears, and nothing extra has to be installed.
+- Linux: where WebKitGTK is not installed, Box4 now opens its plainer window instead of an empty one.
+- Nothing changes on Windows and macOS.
+
 ## 0.2.0 (2026-12-06)
 
 - New on macOS: Box4 is now also an Audio Unit, so it loads in Logic, GarageBand and other hosts that take Audio Units. Copy `Box4.component` from the macOS download to `~/Library/Audio/Plug-Ins/Components`; the README in the download has the details.
