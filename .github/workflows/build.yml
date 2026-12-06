@@ -63,8 +63,9 @@ jobs:
           if [ "$RUNNER_OS" = "macOS" ]; then opts+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"); fi
           cmake -S plugin -B plugin/build "${opts[@]}" -DCMAKE_BUILD_TYPE=Release
 
+      # every format the platform has: VST3 and the standalone app, on macOS also the Audio Unit
       - name: Build
-        run: cmake --build plugin/build --config Release --target FW4_VST3 FW4_Standalone --parallel
+        run: cmake --build plugin/build --config Release --target FW4_All --parallel
 
       - name: Collect
         shell: bash
@@ -72,6 +73,7 @@ jobs:
           mkdir -p out
           cp -R plugin/build/FW4_artefacts/Release/VST3/Box4.vst3 out/
           cp -R plugin/build/FW4_artefacts/Release/Standalone/* out/
+          if [ "$RUNNER_OS" = "macOS" ]; then cp -R plugin/build/FW4_artefacts/Release/AU/Box4.component out/; fi
           # a binary must never travel without its licences and the pointer to its source
           cp README.md out/
           plugin/collect-licenses.sh out/licenses
@@ -89,7 +91,7 @@ jobs:
               fi
             done
           elif [ "$RUNNER_OS" = "macOS" ]; then
-            for f in out/Box4.vst3/Contents/MacOS/Box4 out/Box4.app/Contents/MacOS/Box4; do
+            for f in out/Box4.vst3/Contents/MacOS/Box4 out/Box4.component/Contents/MacOS/Box4 out/Box4.app/Contents/MacOS/Box4; do
               archs=$(lipo -archs "$f")
               echo "$f: $archs"
               for a in arm64 x86_64; do
@@ -114,6 +116,17 @@ jobs:
               fi
             done
           fi
+
+      # What Logic and GarageBand do before they offer an Audio Unit: one that fails here does not show up there.
+      # The codes are PLUGIN_CODE and PLUGIN_MANUFACTURER_CODE in plugin/CMakeLists.txt
+      - name: Validate the Audio Unit
+        if: runner.os == 'macOS'
+        timeout-minutes: 10
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R out/Box4.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true    # so that the new component is seen
+          auval -v aufx Fw4p Fw4x
 
       - uses: actions/upload-artifact@v7
         with:

@@ -17,6 +17,7 @@ No pedal firmware is part of Box4 or of any component listed here.
 | dsp56300 emulator, with the changes in `sim/patches/` | commit 5694221 | GPL-3.0 | https://github.com/dsp56300/dsp56300 |
 | AsmJit (part of dsp56300) | as pinned by dsp56300 | zlib | https://github.com/dsp56300/asmjit |
 | VST 3 SDK (bundled with JUCE) | as bundled | MIT, © Steinberg Media Technologies GmbH | https://github.com/steinbergmedia/vst3sdk |
+| Audio Unit SDK (bundled with JUCE; macOS builds only) | as bundled | Apache-2.0, © Apple Inc. | https://github.com/apple/AudioUnitSDK |
 | HarfBuzz (bundled with JUCE) | as bundled | Old MIT | https://github.com/harfbuzz/harfbuzz |
 | SheenBidi (bundled with JUCE) | as bundled | Apache-2.0 | https://github.com/Tehreer/SheenBidi |
 | libpng (bundled with JUCE) | as bundled | libpng / zlib | http://www.libpng.org |

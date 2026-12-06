@@ -1,6 +1,6 @@
 # Box4
 
-An audio plugin (VST3 and standalone app) that runs the original firmware of three classic 4-button stompboxes: a delay, a modulation and a filter pedal. It doesn't model the sound; it runs the pedal's own program, so the sound is the pedal's.
+An audio plugin (VST3, Audio Unit on macOS, and standalone app) that runs the original firmware of three classic 4-button stompboxes: a delay, a modulation and a filter pedal. It doesn't model the sound; it runs the pedal's own program, so the sound is the pedal's.
 
 You supply the firmware: the image read from your pedal's EPROM chip. The plugin contains none.
 
@@ -17,7 +17,7 @@ https://github.com/user-attachments/assets/b45ee04c-2ee2-4128-a9f6-e96d081a50ad
 - **Windows** 10 or 11, 64-bit. Nothing else has to be installed.
 - **macOS** 10.15 or later, on Apple Silicon or Intel.
 - **Linux** on x86-64 with glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora 36 or anything newer.
-- A host that loads VST3 plugins, or the standalone app. There is no AU version, so it doesn't load in Logic or GarageBand.
+- A host that loads VST3 plugins or, on macOS, Audio Units (Logic, GarageBand), or the standalone app.
 - Any processor these systems run on is fast enough: one instance takes about a tenth of one core of a current desktop processor, and a few times that on an old laptop.
 
 The pedal's face is drawn by the system's web view: WebView2 on Windows (part of Windows 11, and on nearly every Windows 10), WebKitGTK on Linux (`libwebkit2gtk-4.1` or `-4.0`). Where it is missing the plugin still works, with a plainer window.
@@ -29,6 +29,8 @@ The pedal's face is drawn by the system's web view: WebView2 on Windows (part of
    - Windows: `C:\Program Files\Common Files\VST3`
    - macOS: `~/Library/Audio/Plug-Ins/VST3`
 
+   For Logic, GarageBand and other hosts that load Audio Units, copy `Box4.component` to `~/Library/Audio/Plug-Ins/Components` instead. They find it the next time they start.
+
    Or run the standalone `Box4` app.
 
    macOS blocks downloads that are not signed with a paid Apple developer certificate, and Box4 is not. Allow it once in the Terminal, after copying it:
@@ -37,7 +39,7 @@ The pedal's face is drawn by the system's web view: WebView2 on Windows (part of
    xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Box4.vst3
    ```
 
-   For the app, the same with the path to `Box4.app`.
+   For the Audio Unit and the app, the same with the path to `Box4.component` or `Box4.app`.
 2. **Add your firmware.** Open the plugin and drag the image onto it, or click **Add ROMs…**.
    - A single `.bin`, a whole folder or a `.zip` all work; the plugin finds the images inside.
    - Each file is checked by SHA-256. Only these images are accepted:
@@ -96,10 +98,10 @@ git -C third_party/dsp56300 checkout 5694221
 git -C third_party/dsp56300 submodule update --init --recursive
 git -C third_party/dsp56300 apply ../../sim/patches/dsp56300-dl4.patch
 cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release
-cmake --build plugin/build --target FW4_VST3 FW4_Standalone
+cmake --build plugin/build --target FW4_All
 ```
 
-The results are in `plugin/build/FW4_artefacts/Release/`.
+The results are in `plugin/build/FW4_artefacts/Release/`: the VST3 and the standalone app, and on macOS the Audio Unit as well.
 
 ## Layout
 

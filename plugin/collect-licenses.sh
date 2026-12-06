@@ -34,6 +34,11 @@ put OggVorbis-LICENSE.txt "$mods/juce_audio_formats/codecs/oggvorbis/Ogg Vorbis 
 # the changes made to dsp56300: part of the source that goes with a binary
 put dsp56300-dl4.patch "$root/sim/patches/dsp56300-dl4.patch"
 
+# macOS builds have the Audio Unit, which is built on Apple's Audio Unit SDK
+if [ "$(uname)" = "Darwin" ]; then
+	put AudioUnitSDK-LICENSE.txt "$mods/juce_audio_plugin_client/AU/AudioUnitSDK/LICENSE.txt"
+fi
+
 # Windows builds link Microsoft's WebView2 loader; its licence is in the NuGet package
 if [ -n "${USERPROFILE:-}" ]; then
 	found=

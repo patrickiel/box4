@@ -36,7 +36,7 @@ juce_add_plugin(FW4
 	PLUGIN_CODE Fw4p
 	PRODUCT_NAME "Box4"
 	BUNDLE_ID io.github.patrickiel.box4
-	FORMATS VST3 Standalone
+	FORMATS VST3 AU Standalone	# AU exists on macOS only; JUCE leaves it out elsewhere
 	IS_SYNTH FALSE
 	NEEDS_MIDI_INPUT FALSE
 	NEEDS_MIDI_OUTPUT FALSE
