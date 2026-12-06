@@ -176,6 +176,32 @@ void Fw4WebEditor::onUiEvent(const juce::var& _msg)
 	}
 }
 
+bool Fw4WebEditor::isInterestedInFileDrag(const juce::StringArray&)
+{
+	return true;
+}
+
+void Fw4WebEditor::fileDragEnter(const juce::StringArray&, int, int)
+{
+	call("setDragging", {true});
+}
+
+void Fw4WebEditor::fileDragExit(const juce::StringArray&)
+{
+	call("setDragging", {false});
+}
+
+void Fw4WebEditor::filesDropped(const juce::StringArray& _files, int, int)
+{
+	call("setDragging", {false});
+	juce::Array<juce::File> items;
+	for (const auto& f : _files)
+		items.add(juce::File(f));
+	const auto summary = m_proc.addRoms(items);
+	pushAll();
+	call("notify", {summary});
+}
+
 void Fw4WebEditor::chooseRom()
 {
 	m_chooser = std::make_unique<juce::FileChooser>("Add EPROM images (64 KB .bin, or .zip)", juce::File::getSpecialLocation(juce::File::userHomeDirectory), "*");

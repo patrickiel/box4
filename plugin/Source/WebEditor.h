@@ -12,13 +12,21 @@
 
 #include "PluginProcessor.h"
 
-class Fw4WebEditor : public juce::AudioProcessorEditor, private juce::Timer
+class Fw4WebEditor : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
 	explicit Fw4WebEditor(Fw4Processor& _p);
 	~Fw4WebEditor() override;
 
 	void resized() override;
+
+	// Files dragged from the desktop. On Linux the page runs in WebKitGTK in another process, embedded with XEmbed:
+	// the drag goes to the plugin window, never to the page, so the editor takes the drop and tells the page to
+	// show it. Elsewhere the WebView takes drops itself and these are never called
+	bool isInterestedInFileDrag(const juce::StringArray& _files) override;
+	void fileDragEnter(const juce::StringArray& _files, int _x, int _y) override;
+	void fileDragExit(const juce::StringArray& _files) override;
+	void filesDropped(const juce::StringArray& _files, int _x, int _y) override;
 
 	// false when this platform has no usable WebView: the processor falls back to the native editor
 	static bool isSupported();

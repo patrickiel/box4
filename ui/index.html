@@ -97,14 +97,19 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 #drop { display: none; position: absolute; inset: 0; border-radius: 10px; align-items: center; justify-content: center; text-align: center; }
 #pedal.empty #drop, body.dragging #drop { display: flex; }
 body.dragging #drop { background: rgba(0,0,0,.35); outline: 2px dashed rgba(255,255,255,.6); outline-offset: -14px; }
-#drop .box { max-width: 560px; padding: 28px 32px; background: rgba(15,16,18,.85); border-radius: 8px; line-height: 1.55; font-size: calc(15px * var(--m, 1)); }
-#drop .box b { display: block; font-size: calc(18px * var(--m, 1)); margin-bottom: 8px; letter-spacing: .02em; }
+#drop .box { max-width: 480px; padding: 26px 32px; background: rgba(15,16,18,.85); border-radius: 8px; line-height: 1.5; font-size: calc(15px * var(--m, 1)); }
+#drop .box b { display: block; font-size: calc(18px * var(--m, 1)); margin-bottom: 16px; letter-spacing: .02em; }
+#drop .box b.over, body.dragging #drop .box b.idle, body.dragging #drop .ways, body.dragging #drop .small { display: none; }
+body.dragging #drop .box b.over { display: block; margin: 0; }
+#drop .ways { display: flex; align-items: center; justify-content: center; gap: 14px; }
+#pick { font: inherit; padding: 8px 18px; border: 1px solid #5a5d63; border-radius: 3px; background: #2a2c30; color: var(--ink); cursor: pointer; }
+#pick:hover { border-color: #7a7d83; background: #33363a; }
 #drop .box { position: relative; }
 #drop .close { display: none; position: absolute; top: 6px; right: 8px; border: 0; background: none; color: var(--muted);
   font-size: 18px; line-height: 1; padding: 4px 6px; cursor: pointer; }
 #drop .close:hover { color: #fff; }
 body.preview #drop .close { display: block; }
-#drop .box .small { color: var(--muted); font-size: calc(13px * var(--m, 1)); margin-top: 10px; }
+#drop .box .small { color: var(--muted); font-size: calc(13px * var(--m, 1)); margin-top: 18px; }
 
 /* about: copyright, licence, no warranty, trademarks */
 #legal { display: none; position: absolute; inset: 0; z-index: 5; align-items: center; justify-content: center; background: rgba(10,11,12,.62); border-radius: 10px; }
@@ -139,12 +144,11 @@ body.preview #drop .close { display: block; }
     <div id="unitname"></div>
     <div id="drop"><div class="box">
       <button class="close" id="dropclose" title="Close (preview only)">&times;</button>
-      <b>Drop your EPROM image here</b>
-      Or use <u>Add ROMs&hellip;</u> above. Single files, whole folders and .zip archives all work;
-      every 64 KB file is checked by SHA-256 against DL4 1.03, MM4 1.0 and FM4 1.0.
-      <div class="small">Images are kept in this computer's Box4 folder, so you only add them once.
-      No firmware ships with the plugin: read it from your own pedal's EPROM.
-      Box4 is not affiliated with Line 6 or Yamaha Guitar Group.</div>
+      <b class="idle">Add your pedal's firmware</b>
+      <b class="over">Drop to add</b>
+      <div class="ways"><button id="pick">Choose files&hellip;</button><span>or drop them here</span></div>
+      <div class="small">64 KB .bin images, .zip files or folders &middot; DL4 1.03, MM4 1.0, FM4 1.0<br>
+      No firmware ships with Box4: read it from your own pedal's EPROM.</div>
     </div></div>
   </div>
   <div id="legal"><div class="box">
@@ -364,7 +368,7 @@ function setUnit(id) {
 })();
 
 // ---------------------------------------------------------------- ROMs: button and drag & drop
-$("#add").addEventListener("click", () => bridge.send("addRoms"));
+for (const b of ["#add", "#pick"]) $(b).addEventListener("click", () => bridge.send("addRoms"));
 
 function toBase64(buf) {
   const b = new Uint8Array(buf);
@@ -451,6 +455,8 @@ window.box4 = {
     if (any && info.unit !== S.unit) setUnit(info.unit); else buildUnits();
   },
   setParam: (i, v) => setKnob(i, v, false),
+  // files dragged over the plugin window where the host sees the drag, not the page (Linux)
+  setDragging: (on) => document.body.classList.toggle("dragging", !!on),
   setModel: (i) => setModel(i, false),
   // "off" | "red" | "green" | "amber" each, shown after delay ms: the host sends LED changes ahead, with the time they are due
   setLeds: (arr, delay) => {
