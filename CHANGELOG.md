@@ -3,6 +3,12 @@
 What changed for people who use Box4, newest first. Each release has one section, `## <version> (<date>)`;
 its text becomes the release notes.
 
+## 0.2.0 (2026-12-06)
+
+- New on macOS: Box4 is now also an Audio Unit, so it loads in Logic, GarageBand and other hosts that take Audio Units. Copy `Box4.component` from the macOS download to `~/Library/Audio/Plug-Ins/Components`; the README in the download has the details.
+- The Audio Unit finds the firmware you already added for the VST3 or the app.
+- Nothing changes on Windows and Linux.
+
 ## 0.1.0 (2026-12-06)
 
 The first release.
