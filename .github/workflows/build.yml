@@ -49,6 +49,7 @@ jobs:
         shell: bash
         run: |
           git clone --depth 1 --branch 8.0.15 https://github.com/juce-framework/JUCE third_party/JUCE8
+          git -C third_party/JUCE8 apply ../../plugin/patches/juce8-linux-webview.patch
           git clone https://github.com/dsp56300/dsp56300 third_party/dsp56300
           git -C third_party/dsp56300 checkout 5694221
           git -C third_party/dsp56300 submodule update --init --recursive
@@ -88,6 +89,13 @@ jobs:
               echo "$f needs $glibc"
               if [ "$(printf '%s\n' GLIBC_2.35 "$glibc" | sort -V | tail -1)" != "GLIBC_2.35" ]; then
                 echo "::error::$f needs $glibc, more than glibc 2.35"; exit 1
+              fi
+              # the WebView's libraries are loaded by name when the editor opens. A name without a version at its end
+              # (libgtk-3.so) exists only where the development packages are, as on this runner: the editor stays empty elsewhere
+              libs=$(grep -a -o -E 'lib(webkit2gtk|javascriptcoregtk|soup|gtk|glib)-[0-9.]+\.so[.0-9]*' "$f" | sort -u)
+              echo "$f loads:" $libs
+              if [ -z "$libs" ] || echo "$libs" | grep -E '\.so$'; then
+                echo "::error::$f loads WebView libraries by names that only development packages install"; exit 1
               fi
             done
           elif [ "$RUNNER_OS" = "macOS" ]; then

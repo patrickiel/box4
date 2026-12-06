@@ -13,7 +13,7 @@ No pedal firmware is part of Box4 or of any component listed here.
 
 | Component | Version | Licence | Source |
 |---|---|---|---|
-| JUCE framework | 8.0.15 | AGPL-3.0 | https://github.com/juce-framework/JUCE |
+| JUCE framework, with the change in `plugin/patches/` | 8.0.15 | AGPL-3.0 | https://github.com/juce-framework/JUCE |
 | dsp56300 emulator, with the changes in `sim/patches/` | commit 5694221 | GPL-3.0 | https://github.com/dsp56300/dsp56300 |
 | AsmJit (part of dsp56300) | as pinned by dsp56300 | zlib | https://github.com/dsp56300/asmjit |
 | VST 3 SDK (bundled with JUCE) | as bundled | MIT, © Steinberg Media Technologies GmbH | https://github.com/steinbergmedia/vst3sdk |

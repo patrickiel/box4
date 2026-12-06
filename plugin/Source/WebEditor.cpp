@@ -3,6 +3,10 @@
 #include "BinaryData.h"
 #include "RomLibrary.h"
 
+#if JUCE_LINUX || JUCE_BSD
+ #include <dlfcn.h>
+#endif
+
 namespace
 {
 	constexpr int g_width = 1000, g_height = 640;	// the page lays out for this and scales to fit
@@ -51,6 +55,22 @@ juce::WebBrowserComponent::Options Fw4WebEditor::options(Fw4WebEditor& _self)
 
 bool Fw4WebEditor::isSupported()
 {
+#if JUCE_LINUX || JUCE_BSD
+	// JUCE says yes here whether WebKitGTK is installed or not, and then shows an empty window. These are the
+	// libraries its WebView loads (plugin/patches/juce8-linux-webview.patch); each brings GTK and the rest with it
+	static const bool installed = []
+	{
+		for (const char* name : {"libwebkit2gtk-4.1.so.0", "libwebkit2gtk-4.0.so.37"})
+			if (void* lib = dlopen(name, RTLD_LAZY | RTLD_LOCAL))
+			{
+				dlclose(lib);
+				return true;
+			}
+		return false;
+	}();
+	if (!installed)
+		return false;
+#endif
 	return juce::WebBrowserComponent::areOptionsSupported(baseOptions());
 }
 

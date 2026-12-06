@@ -93,6 +93,7 @@ Requirements: CMake ≥ 3.22, a C++17 compiler, and on Linux the WebKitGTK 4.1 a
 
 ```
 git clone --depth 1 --branch 8.0.15 https://github.com/juce-framework/JUCE third_party/JUCE8
+git -C third_party/JUCE8 apply ../../plugin/patches/juce8-linux-webview.patch
 git clone https://github.com/dsp56300/dsp56300 third_party/dsp56300
 git -C third_party/dsp56300 checkout 5694221
 git -C third_party/dsp56300 submodule update --init --recursive
