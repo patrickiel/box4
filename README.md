@@ -4,7 +4,7 @@ An audio plugin (VST3 and standalone app) that runs the original firmware of thr
 
 You supply the firmware: the image read from your pedal's EPROM chip. The plugin contains none.
 
-[![Demo video: Box4 running the three pedals (click to play)](docs/demo-poster.jpg)](docs/demo.mp4)
+https://github.com/user-attachments/assets/b45ee04c-2ee2-4128-a9f6-e96d081a50ad
 
 <p>
   <img src="docs/dl4.png" alt="The delay face" width="32%">
