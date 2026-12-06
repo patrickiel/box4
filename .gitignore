@@ -1,0 +1,12 @@
+# Never publish ROM images or anything extracted from them
+dumps/
+*.bin
+*.p24
+*.asm
+*.wav
+# builds
+sim/build*/
+plugin/build*/
+*.log
+third_party/
+__pycache__/

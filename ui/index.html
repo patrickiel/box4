@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Box4</title>
+<!--
+  Editor page of the Box4 plugin, shown in its WebView. A pedal face in the layout of the originals
+  (model selector and four knobs on top, four footswitches with LEDs below), with no maker logo or wordmark.
+  Bridge to the host: see the end of the script.
+-->
+<style>
+:root { --enc: #3d7a3a; --enc-dark: #2c5c2a; --ink: #f3f1ea; --bg: #17181a; --muted: #8a8d93; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden;
+  font: 14px/1.2 "Helvetica Neue", Helvetica, Arial, "Liberation Sans", "Nimbus Sans", sans-serif; user-select: none; -webkit-user-select: none; }
+#stage { position: absolute; left: 50%; top: 50%; width: 960px; height: 600px; transform-origin: 50% 50%; }
+
+/* bar above the pedal */
+#bar { height: 48px; display: flex; align-items: center; gap: 18px; padding: 0 6px 4px; color: var(--muted); font-size: calc(15px * var(--m, 1)); }
+#bar .name { color: var(--ink); font-weight: 700; letter-spacing: .1em; font-size: calc(16px * var(--m, 1)); }
+#units { display: flex; gap: 2px; }
+#units button { font: inherit; letter-spacing: .06em; padding: 6px 14px; border: 1px solid #34363a; background: transparent; color: var(--muted); cursor: pointer; }
+#units button:first-child { border-radius: 3px 0 0 3px; } #units button:last-child { border-radius: 0 3px 3px 0; }
+#units button.on { background: #2a2c30; color: var(--ink); border-color: #4a4d52; }
+#units button:disabled { opacity: .35; cursor: default; }
+#add, #about { font: inherit; padding: 6px 14px; border: 1px solid #34363a; border-radius: 3px; background: transparent; color: var(--ink); cursor: pointer; }
+#add:hover, #about:hover, #units button:not(:disabled):hover { border-color: #5a5d63; }
+/* status, at the right: the pedal's state as a pill, then what the switches do about it. Both are as wide as
+   the longest text they can show (hidden .sz copies set the size), so nothing moves when the text changes */
+#status { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 12px; white-space: nowrap; }
+#state, #hint { display: inline-grid; min-width: 0; }
+#state > *, #hint > * { grid-area: 1 / 1; }
+.sz { visibility: hidden; }
+.txt { width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; }	/* fills the size, never sets it */
+#state { visibility: hidden; padding: 5px 12px; border-radius: 999px; background: #232528;
+  border: 1px solid #34363a; color: var(--ink); font-weight: 600; text-align: center; }
+#state.show { visibility: visible; }
+/* a passing note (import results) stands in for the hint. It may be longer than any hint: it has the free width
+   of the bar, and the pill makes way when the note needs its place */
+#note { display: none; position: absolute; right: 0; top: 0; bottom: 0; max-width: 100%; align-items: center; color: var(--ink); }
+#note span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#status.noting #note { display: flex; }
+#status.noting #hint, #status.wide #state { visibility: hidden; }
+
+/* the enclosure */
+#pedal { position: relative; height: 552px; border-radius: 10px; padding: 28px 34px 0;
+  background: linear-gradient(180deg, var(--enc) 0%, var(--enc-dark) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -2px 0 rgba(0,0,0,.25), 0 12px 30px rgba(0,0,0,.45); }
+#pedal.empty > :not(#drop) { opacity: .35; pointer-events: none; }
+.rule { position: absolute; left: 34px; right: 34px; top: 330px; height: 1px; background: rgba(255,255,255,.22); }
+
+/* top row */
+#top { display: flex; align-items: flex-start; height: 290px; }
+#sel { position: relative; width: 372px; height: 290px; flex: none; }
+#sel .lab { position: absolute; transform: translate(-50%, -50%); font-size: calc(15px * var(--m, 1)); letter-spacing: .01em;
+  white-space: nowrap; cursor: pointer; padding: 1px 0; opacity: calc(.62 + (var(--m, 1) - 1) * .8); }	/* a little brighter when small */
+/* active and hover change brightness only, never the weight, so names keep their width */
+#sel .lab:hover { opacity: .85; }
+#sel .lab.on { opacity: 1; color: #fff; }
+#sel .lead { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#sel .lead path { fill: none; stroke: var(--ink); stroke-linecap: round; }
+#sel .lead path { stroke-width: 1; opacity: .42; }
+#sel .lead path.on { stroke-width: 1.5; opacity: .95; }
+#knobs { flex: 1; display: flex; justify-content: space-between; padding: 105px 0 0 14px; gap: 6px; }
+.cell { flex: 1 1 0; min-width: 0; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.cell .title { margin-top: 16px; max-width: 100%; font-size: calc(15px * (1 + (var(--m, 1) - 1) / 2)); font-weight: 700; letter-spacing: .03em;
+  line-height: 1.15; text-wrap: balance; }
+.cell .val { margin-top: 6px; height: 18px; font-size: calc(15px * var(--m, 1)); font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .15s; }
+.cell.show .val { opacity: .85; transition: none; }
+.cell .sub { margin-top: 3px; font-size: calc(12px * var(--m, 1)); letter-spacing: .08em; opacity: .7; min-height: 14px; }
+
+/* knobs: minimal matte disc, white pointer */
+.knob { position: relative; width: 80px; height: 80px; flex: none; margin: 0 auto; border-radius: 50%; cursor: ns-resize; touch-action: none;
+  background: radial-gradient(circle at 50% 30%, #222 0, #151515 70%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 0 0 1px rgba(0,0,0,.45), 0 6px 14px rgba(0,0,0,.35); }
+.knob .ptr { position: absolute; left: 50%; top: 9px; width: 4px; height: 19px; margin-left: -2px; background: var(--ink); border-radius: 2px;
+  transform-origin: 50% 31px; }
+#selknob { position: absolute; left: 134px; top: 105px; width: 80px; height: 80px; cursor: grab; }
+
+/* footswitch row */
+#feet { display: flex; justify-content: space-between; padding: 36px 10px 0; }
+.foot { width: 210px; text-align: center; white-space: nowrap; }
+.led { width: 12px; height: 12px; margin: 0 auto 22px; border-radius: 50%; background: #3a1212;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.6), 0 0 0 2px rgba(0,0,0,.25); }
+.led.red { background: #ff3b2f; box-shadow: 0 0 10px 2px rgba(255,59,47,.55), inset 0 -1px 2px rgba(0,0,0,.3); }
+.led.green { background: #5cff4a; box-shadow: 0 0 10px 2px rgba(92,255,74,.5), inset 0 -1px 2px rgba(0,0,0,.3); }
+.led.amber { background: #ffb02e; box-shadow: 0 0 10px 2px rgba(255,176,46,.5), inset 0 -1px 2px rgba(0,0,0,.3); }
+.sw { width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; cursor: pointer; touch-action: none;
+  background: radial-gradient(circle at 45% 35%, #f4f4f4 0, #b9bcc0 45%, #7d8085 100%);
+  box-shadow: 0 0 0 5px #9a9da2, 0 0 0 7px rgba(0,0,0,.3), 0 6px 10px rgba(0,0,0,.45); }
+.sw.down { transform: translateY(2px) scale(.97); box-shadow: 0 0 0 5px #8e9196, 0 0 0 7px rgba(0,0,0,.3), 0 3px 5px rgba(0,0,0,.45); }
+.foot .title { margin-top: 18px; font-size: calc(17px * (1 + (var(--m, 1) - 1) / 2)); font-weight: 700; letter-spacing: .12em; }
+.foot .sub { margin-top: 5px; font-size: calc(14px * var(--m, 1)); letter-spacing: .06em; opacity: .78; min-height: 17px; }
+#unitname { position: absolute; right: 34px; top: 22px; font-size: calc(15px * var(--m, 1)); letter-spacing: .3em; opacity: .6; }
+
+/* no image installed yet */
+#drop { display: none; position: absolute; inset: 0; border-radius: 10px; align-items: center; justify-content: center; text-align: center; }
+#pedal.empty #drop, body.dragging #drop { display: flex; }
+body.dragging #drop { background: rgba(0,0,0,.35); outline: 2px dashed rgba(255,255,255,.6); outline-offset: -14px; }
+#drop .box { max-width: 560px; padding: 28px 32px; background: rgba(15,16,18,.85); border-radius: 8px; line-height: 1.55; font-size: calc(15px * var(--m, 1)); }
+#drop .box b { display: block; font-size: calc(18px * var(--m, 1)); margin-bottom: 8px; letter-spacing: .02em; }
+#drop .box { position: relative; }
+#drop .close { display: none; position: absolute; top: 6px; right: 8px; border: 0; background: none; color: var(--muted);
+  font-size: 18px; line-height: 1; padding: 4px 6px; cursor: pointer; }
+#drop .close:hover { color: #fff; }
+body.preview #drop .close { display: block; }
+#drop .box .small { color: var(--muted); font-size: calc(13px * var(--m, 1)); margin-top: 10px; }
+
+/* about: copyright, licence, no warranty, trademarks */
+#legal { display: none; position: absolute; inset: 0; z-index: 5; align-items: center; justify-content: center; background: rgba(10,11,12,.62); border-radius: 10px; }
+#legal.open { display: flex; }
+#legal .box { position: relative; max-width: 640px; padding: 26px 34px 24px; background: #1b1c1f; border: 1px solid #3a3c41; border-radius: 8px;
+  line-height: 1.5; font-size: calc(15px * var(--m, 1)); box-shadow: 0 18px 40px rgba(0,0,0,.5); }
+#legal .box b { display: block; font-size: calc(18px * var(--m, 1)); letter-spacing: .1em; margin-bottom: 4px; }
+#legal .box p { margin: 10px 0 0; }
+#legal .box .src { user-select: text; -webkit-user-select: text; }
+#legal .box .small { color: var(--muted); font-size: calc(13px * var(--m, 1)); }
+#legal .close { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: var(--muted);
+  font-size: 20px; line-height: 1; padding: 4px 6px; cursor: pointer; }
+#legal .close:hover { color: #fff; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bar">
+    <span class="name">BOX4</span>
+    <div id="units"></div>
+    <button id="add">Add ROMs&hellip;</button>
+    <button id="about">About</button>
+    <span id="status"><span id="state"><span class="txt"></span></span><span id="hint"><span class="txt"></span></span><span id="note"><span></span></span></span>
+  </div>
+  <div id="pedal" class="empty">
+    <div id="top">
+      <div id="sel"><div id="selknob" class="knob"><div class="ptr"></div></div></div>
+      <div id="knobs"></div>
+    </div>
+    <div class="rule"></div>
+    <div id="feet"></div>
+    <div id="unitname"></div>
+    <div id="drop"><div class="box">
+      <button class="close" id="dropclose" title="Close (preview only)">&times;</button>
+      <b>Drop your EPROM image here</b>
+      Or use <u>Add ROMs&hellip;</u> above. Single files, whole folders and .zip archives all work;
+      every 64 KB file is checked by SHA-256 against DL4 1.03, MM4 1.0 and FM4 1.0.
+      <div class="small">Images are kept in this computer's Box4 folder, so you only add them once.
+      No firmware ships with the plugin: read it from your own pedal's EPROM.
+      Box4 is not affiliated with Line 6 or Yamaha Guitar Group.</div>
+    </div></div>
+  </div>
+  <div id="legal"><div class="box">
+    <button class="close" id="legalclose" title="Close">&times;</button>
+    <b>BOX4</b>
+    <p>Runs the original firmware of a pedal you own. No firmware is included or downloaded.</p>
+    <p>Copyright &copy; 2026 Patrick Demichiel. This is free software: you may use, change and share it under the
+    GNU Affero General Public License, version 3. It comes with NO WARRANTY. The licences of all its parts are in
+    the <i>licenses</i> folder of the download.</p>
+    <p class="src">Source code: https://github.com/patrickiel/box4</p>
+    <p class="small">Line 6, DL4, MM4 and FM4 are trademarks of Yamaha Guitar Group, Inc., named here only to say
+    which firmware Box4 runs. Box4 is an independent project, not affiliated with or endorsed by Yamaha Guitar Group
+    or Line 6. VST is a registered trademark of Steinberg Media Technologies GmbH.</p>
+  </div></div>
+</div>
+
+<script>
+"use strict";
+// Model order = selector position (dumps/NOTES.md). Plain descriptions of an effect are used as they are;
+// where the vendor's own name or label is a coined one, a neutral name stands in its place.
+const UNITS = {
+  dl4: { label: "DL4", name: "DELAY", enc: ["#3d7a3a", "#2b5a29"],
+    knobs: ["DELAY TIME", "REPEATS", "TWEAK A", "TWEAK B", "MIX"],
+    feet: [["A", "REC / OVERDUB"], ["B", "PLAY / STOP"], ["C", "PLAY ONCE"], ["TAP", "\u00bd SPEED / REVERSE"]],
+    models: ["Tube Echo", "Tape Echo", "Multi-Head", "Sweep Echo", "Analog Echo", "Analog w/ Mod", "Lo-Res Delay",
+      "Digital Delay", "Digital w/ Mod", "Rhythmic Delay", "Stereo Delays", "Ping Pong", "Reverse",
+      "Dynamic Delay", "Auto-Volume Echo", "Loop Sampler"] },
+  mm4: { label: "MM4", name: "MODULATION", enc: ["#2f5f9c", "#21457a"],
+    knobs: ["SPEED", "DEPTH", "TWEAK A", "TWEAK B", "MIX"],
+    feet: [["A", ""], ["B", ""], ["C", ""], ["D", ""]],
+    models: ["Opto Tremolo", "Bias Tremolo", "Phaser", "Dual Phaser", "Panned Phaser", "Photocell Vibe",
+      "Rotary Drum", "Rotary Drum + Horn", "Analog Flanger", "Jet Flanger", "Analog Chorus",
+      "Dimension Chorus", "Tri Chorus", "Pitch Vibrato", "Ring Modulator", "Auto Pan"] },
+  fm4: { label: "FM4", name: "FILTER", enc: ["#6b3f8e", "#4e2c6b"],
+    knobs: ["FREQ", "Q", "SPEED", "MODE", "MIX"],
+    feet: [["A", ""], ["B", ""], ["C", ""], ["D", ""]],
+    models: ["Env Filter Down", "Env Filter Up", "Step Filter", "Random Filter", "Vowel Filter",
+      "Vowel Envelope", "Pulse Filter", "Spinning Wah", "Trail Filter", "Slow Filter",
+      "Octave Synth", "Square Synth", "Attack Synth", "String Synth", "Growl Synth", "Q Filter"] },
+};
+const S = { unit: "dl4", installed: {}, versions: {}, model: 7, k: [0.5, 0.5, 0.5, 0.5, 0.5], leds: ["off", "off", "off", "off"] };
+const $ = (q) => document.querySelector(q);
+
+// ---------------------------------------------------------------- host bridge
+// UI -> host: event "box4" {type: param {id, value}, gesture {id, begin}, model {value}, switch {index, down},
+//   unit {id}, addRoms {}, romData {name, data (base64)} for every file of a drop, then romDone {}}
+// Host -> UI: event "box4" {fn, args} -> window.box4[fn](...args)
+const bridge = (() => {
+  const j = window.__JUCE__;
+  if (j && j.backend) return { live: true, send: (type, p = {}) => j.backend.emitEvent("box4", { type, ...p }) };
+  return { live: false, send: () => {} };
+})();
+
+// ---------------------------------------------------------------- layout
+const KNOB_MIN = -150, KNOB_MAX = 150;
+const kAngle = (v) => KNOB_MIN + v * (KNOB_MAX - KNOB_MIN);
+// 16 selector positions, 22.5 deg apart, placed as on the pedals: the 8th at 12 o'clock, the 16th at 6 o'clock
+// and seven on each side between them
+const selAngle = (i) => (i - 7) * 22.5;
+
+function buildSelector() {
+  const sel = $("#sel");
+  sel.querySelectorAll(".lab,.lead").forEach((e) => e.remove());
+  const cx = 174, cy = 145, svgNs = "http://www.w3.org/2000/svg";
+  const lead = document.createElementNS(svgNs, "svg");
+  lead.setAttribute("class", "lead");
+  sel.prepend(lead);
+  UNITS[S.unit].models.forEach((name, i) => {
+    const a = selAngle(i) * Math.PI / 180, sin = Math.sin(a), cos = Math.cos(a);
+    // Names grow away from the dial on their own side: left-hand names end at their anchor, right-hand
+    // names start at it, and the 12 and 6 o'clock names sit centred above and below. The ring of names is
+    // an oval (16 names don't fit round a circle this size); a straight leader along the tick's own ray
+    // ties each name to its position.
+    const mid = Math.abs(sin) < 0.01, left = sin < 0;
+    const ro = 1 / Math.hypot(sin / 74, cos / 128);		// where the ray meets the oval of names (74 wide, 128 tall)
+    const x = cx + sin * ro, y = cy - cos * ro;
+    const l = document.createElement("div");
+    l.className = "lab";
+    l.textContent = name;
+    l.style.left = x + "px";
+    l.style.top = y + "px";
+    l.style.transform = mid ? "translate(-50%, -50%)" : left ? "translate(-100%, -50%)" : "translate(0, -50%)";
+    l.style.textAlign = mid ? "center" : left ? "right" : "left";
+    l.addEventListener("click", () => setModel(i, true));
+    sel.appendChild(l);
+    // one line per position, from the dial out along its ray, stopping short of the text
+    const at = (r) => `${(cx + sin * r).toFixed(1)} ${(cy - cos * r).toFixed(1)}`;
+    const ln = document.createElementNS(svgNs, "path");
+    ln.setAttribute("d", `M ${at(48)} L ${at(ro - (mid ? 15 : 8))}`);
+    lead.appendChild(ln);
+  });
+}
+
+function buildKnobs() {
+  const box = $("#knobs");
+  box.innerHTML = "";
+  UNITS[S.unit].knobs.forEach((name, i) => {
+    const c = document.createElement("div");
+    c.className = "cell";
+    c.innerHTML = `<div class="knob" data-i="${i}"><div class="ptr"></div></div><div class="title">${name}</div><div class="val"></div>`;
+    box.appendChild(c);
+    const k = c.querySelector(".knob");
+    let y0 = 0, v0 = 0;
+    // the title shows the value while the knob is hovered or being turned
+    k.addEventListener("pointerenter", () => c.classList.add("show"));
+    k.addEventListener("pointerleave", () => { if (!c.classList.contains("drag")) c.classList.remove("show"); });
+    k.addEventListener("pointerdown", (e) => {
+      k.setPointerCapture(e.pointerId); y0 = e.clientY; v0 = S.k[i];
+      c.classList.add("show", "drag");
+      bridge.send("gesture", { id: i, begin: true });
+    });
+    k.addEventListener("pointermove", (e) => {
+      if (!k.hasPointerCapture(e.pointerId)) return;
+      setKnob(i, Math.min(1, Math.max(0, v0 + (y0 - e.clientY) / (e.shiftKey ? 800 : 200))), true);
+    });
+    const end = (e) => {
+      c.classList.remove("drag");
+      if (!k.matches(":hover")) c.classList.remove("show");
+      if (k.hasPointerCapture(e.pointerId)) { k.releasePointerCapture(e.pointerId); bridge.send("gesture", { id: i, begin: false }); }
+    };
+    k.addEventListener("pointerup", end);
+    k.addEventListener("pointercancel", end);
+    k.addEventListener("dblclick", () => setKnob(i, 0.5, true));
+    k.addEventListener("wheel", (e) => { e.preventDefault(); setKnob(i, Math.min(1, Math.max(0, S.k[i] - Math.sign(e.deltaY) * 0.02)), true); }, { passive: false });
+  });
+  S.k.forEach((v, i) => renderKnob(i));
+}
+
+function buildFeet() {
+  const box = $("#feet");
+  box.innerHTML = "";
+  UNITS[S.unit].feet.forEach(([title, sub], i) => {
+    const f = document.createElement("div");
+    f.className = "foot";
+    f.innerHTML = `<div class="led"></div><div class="sw"></div><div class="title">${title}</div><div class="sub">${sub}</div>`;
+    box.appendChild(f);
+    const sw = f.querySelector(".sw");
+    const down = (e) => { sw.setPointerCapture(e.pointerId); sw.classList.add("down"); bridge.send("switch", { index: i, down: true }); };
+    const up = () => { if (!sw.classList.contains("down")) return; sw.classList.remove("down"); bridge.send("switch", { index: i, down: false }); };
+    sw.addEventListener("pointerdown", down);
+    sw.addEventListener("pointerup", up);
+    sw.addEventListener("pointercancel", up);
+  });
+  renderLeds();
+}
+
+function buildUnits() {
+  const box = $("#units");
+  box.innerHTML = "";
+  Object.entries(UNITS).forEach(([id, u]) => {
+    const b = document.createElement("button");
+    b.textContent = u.label;
+    b.disabled = !S.installed[id];
+    // the firmware version, once the plugin has loaded that unit's image
+    b.title = !S.installed[id] ? `No ${u.label} image installed yet` : S.versions[id] ? `Firmware v${S.versions[id]}` : "";
+    b.classList.toggle("on", id === S.unit && !!S.installed[id]);
+    b.addEventListener("click", () => {
+      if (id === S.unit) return;
+      if (bridge.live) bridge.send("unit", { id });
+      else setUnit(id);		// browser preview: no plugin to ask, switch the face directly
+    });
+    box.appendChild(b);
+  });
+}
+
+// ---------------------------------------------------------------- state -> view
+function renderKnob(i) {
+  const k = document.querySelector(`.knob[data-i="${i}"] .ptr`);
+  if (k) k.style.transform = `rotate(${kAngle(S.k[i])}deg)`;
+  if (!k) return;
+  k.parentNode.parentNode.querySelector(".val").textContent = Math.round(S.k[i] * 100);
+}
+function setKnob(i, v, fromUi) {
+  S.k[i] = v;
+  renderKnob(i);
+  if (fromUi) bridge.send("param", { id: i, value: v });
+}
+function setModel(i, fromUi) {
+  S.model = i;
+  $("#selknob .ptr").style.transform = `rotate(${selAngle(i)}deg)`;
+  document.querySelectorAll("#sel .lab").forEach((el, n) => el.classList.toggle("on", n === i));
+  document.querySelectorAll("#sel .lead path").forEach((el, n) => el.classList.toggle("on", n === i));
+  if (fromUi) bridge.send("model", { value: i });
+}
+function renderLeds() {
+  document.querySelectorAll(".led").forEach((el, i) => { el.className = "led" + (S.leds[i] && S.leds[i] !== "off" ? " " + S.leds[i] : ""); });
+}
+function setUnit(id) {
+  if (!UNITS[id]) return;
+  S.unit = id;
+  const u = UNITS[id];
+  document.documentElement.style.setProperty("--enc", u.enc[0]);
+  document.documentElement.style.setProperty("--enc-dark", u.enc[1]);
+  $("#unitname").textContent = u.name;
+  buildSelector(); buildKnobs(); buildFeet(); buildUnits();
+  setModel(S.model, false);
+}
+
+// selector knob: drag, wheel
+(() => {
+  const k = $("#selknob");
+  // the selector turns freely: past the last model it comes round to the first again
+  const wrapModel = (m) => ((m % 16) + 16) % 16;
+  let y0 = 0, m0 = 0;
+  k.addEventListener("pointerdown", (e) => { k.setPointerCapture(e.pointerId); y0 = e.clientY; m0 = S.model; });
+  k.addEventListener("pointermove", (e) => {
+    if (!k.hasPointerCapture(e.pointerId)) return;
+    const m = wrapModel(m0 + Math.round((y0 - e.clientY) / 14));
+    if (m !== S.model) setModel(m, true);
+  });
+  k.addEventListener("pointerup", (e) => k.releasePointerCapture(e.pointerId));
+  k.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const m = wrapModel(S.model - Math.sign(e.deltaY));
+    if (m !== S.model) setModel(m, true);
+  }, { passive: false });
+})();
+
+// ---------------------------------------------------------------- ROMs: button and drag & drop
+$("#add").addEventListener("click", () => bridge.send("addRoms"));
+
+function toBase64(buf) {
+  const b = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+const wanted = (f) => f && (f.size === 65536 || (/\.zip$/i.test(f.name) && f.size < 32 * 1024 * 1024));
+// everything in a dropped folder, as files
+const entryFile = (entry) => new Promise((done) => entry.file(done, () => done(null)));
+const entriesOf = (dir) => new Promise((done) => {
+  const r = dir.createReader(), all = [];
+  const more = () => r.readEntries((list) => { if (list.length) { all.push(...list); more(); } else done(all); }, () => done(all));
+  more();
+});
+async function filesIn(entry, out, depth = 0) {
+  if (!entry || depth > 6) return;
+  if (entry.isFile) out.push(await entryFile(entry));
+  else if (entry.isDirectory) for (const e of await entriesOf(entry)) await filesIn(e, out, depth + 1);
+}
+// One drop is one import: the host answers "romDone" with a single result for all of its files
+async function sendFiles(files) {
+  for (const f of files.filter(wanted)) bridge.send("romData", { name: f.name, data: toBase64(await f.arrayBuffer()) });
+  bridge.send("romDone");
+}
+let dragDepth = 0, dropping = Promise.resolve();
+addEventListener("dragenter", (e) => { e.preventDefault(); if (++dragDepth === 1) document.body.classList.add("dragging"); });
+addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
+addEventListener("dragover", (e) => e.preventDefault());
+addEventListener("drop", (e) => {
+  e.preventDefault();
+  dragDepth = 0; document.body.classList.remove("dragging");
+  // the drop's items are only there while this handler runs: take them all before anything is awaited
+  const plain = [...e.dataTransfer.files];
+  const entries = [...(e.dataTransfer.items || [])].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+  // one drop after the other, so that the files of two never mix into one import
+  dropping = dropping.then(async () => {
+    const files = [];
+    for (const entry of entries) await filesIn(entry, files);
+    await sendFiles(entries.length ? files : plain);
+  }).catch(() => {});
+});
+
+// ---------------------------------------------------------------- about
+(() => {
+  const box = $("#legal");
+  const show = (on) => box.classList.toggle("open", on);
+  $("#about").addEventListener("click", () => show(true));
+  $("#legalclose").addEventListener("click", () => show(false));
+  box.addEventListener("pointerdown", (e) => { if (e.target === box) show(false); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") show(false); });
+})();
+
+// ---------------------------------------------------------------- host -> UI
+let noteTimer = 0;
+let ledTimers = [];		// LED changes still to come: [timer, time due]
+// every text the plugin shows there (WebEditor.cpp), to size the pill and the hint by the longest
+const STATES = ["Starting", "Loop Sampler", "Off", "On", ..."ABCD"].map((x) => x.length > 1 ? x : [`Preset ${x}`, `Preset ${x} edited`]).flat();
+const HINTS = ["A, B or C loads a preset", "A, B, C or D loads a preset",
+  ..."ABCD".split("").map((x) => [`hold ${x} for 3 s to store it`, `press ${x} again to turn off`]).flat()];
+for (const [id, list] of [["#state", STATES], ["#hint", HINTS]])
+  for (const t of list) { const e = document.createElement("span"); e.className = "sz"; e.textContent = t; $(id).appendChild(e); }
+function showHint(text) {
+  const h = $("#hint");
+  h.querySelector(".txt").textContent = text;
+  h.title = text;		// the whole text when it is cut short
+}
+// a note in place of the hint, for ms milliseconds (0: until the next one)
+function showNote(text, ms) {
+  const st = $("#status"), n = $("#note");
+  n.firstChild.textContent = text;
+  n.title = text;
+  st.classList.add("noting");
+  st.classList.toggle("wide", n.offsetWidth > $("#hint").offsetWidth);
+  clearTimeout(noteTimer);
+  noteTimer = ms ? setTimeout(() => st.classList.remove("noting", "wide"), ms) : 0;
+}
+window.box4 = {
+  // {installed: {dl4: bool, mm4: bool, fm4: bool}, unit: "dl4" | "" }
+  setUnits: (info) => {
+    S.installed = info.installed || {};
+    const any = !!info.unit;
+    $("#pedal").classList.toggle("empty", !any);
+    if (any && info.unit !== S.unit) setUnit(info.unit); else buildUnits();
+  },
+  setParam: (i, v) => setKnob(i, v, false),
+  setModel: (i) => setModel(i, false),
+  // "off" | "red" | "green" | "amber" each, shown after delay ms: the host sends LED changes ahead, with the time they are due
+  setLeds: (arr, delay) => {
+    const due = performance.now() + Math.max(0, delay);
+    // this state is the newest: a change still waiting for a time at or after its own would come on top of it
+    // and stay (the host starts over at once when the unit changes)
+    ledTimers = ledTimers.filter(([timer, at]) => at < due || (clearTimeout(timer), false));
+    const show = () => { S.leds = arr.slice(0, 4); renderLeds(); };
+    if (delay > 0) {
+      const timer = setTimeout(() => { ledTimers = ledTimers.filter((x) => x[0] !== timer); show(); }, delay);
+      ledTimers.push([timer, due]);
+    } else show();
+  },
+  // state ("Preset A"), hint (what the switches do), kind ("on" | "off" | "edit" | "busy"), firmware version ("1.03")
+  setStatus: (state, hint, kind, version) => {
+    const st = $("#state");
+    st.querySelector(".txt").textContent = state || "";
+    st.className = (state ? "show " : "") + (kind || "on");
+    if (version && S.versions[S.unit] !== version) { S.versions[S.unit] = version; buildUnits(); }
+    showHint(hint || "");
+  },
+  // a passing message (import results) in place of the hint, then back to it
+  notify: (text) => showNote(text, 5000),
+};
+if (bridge.live && window.__JUCE__.backend.addEventListener)
+  window.__JUCE__.backend.addEventListener("box4", (m) => window.box4[m.fn]?.(...(m.args || [])));
+
+// ---------------------------------------------------------------- scaling and boot
+function fit() {
+  const s = Math.min(innerWidth / 1000, innerHeight / 640);
+  $("#stage").style.transform = `translate(-50%, -50%) scale(${s})`;
+  // the page scales as a whole; below ~85% the small text grows against it (up to 12%) so it stays readable
+  document.documentElement.style.setProperty("--m", Math.min(1.12, Math.max(1, 0.85 / s)));
+}
+addEventListener("resize", fit);
+fit();
+const q = new URLSearchParams(location.search);		// for previewing in a browser: ?unit=mm4&demo (&about opens About)
+setUnit(UNITS[q.get("unit")] ? q.get("unit") : "dl4");
+if (!bridge.live) {
+  S.installed = { dl4: true, mm4: true, fm4: true };
+  if (q.has("demo")) { $("#pedal").classList.remove("empty"); S.leds = ["red", "off", "off", "green"]; renderLeds(); }
+  buildUnits();
+  if (q.has("demo")) window.box4.setStatus("Preset A", "press A again to turn off", "on", "1.03");	// ?demo is for screenshots
+  else showNote("preview: not running in the plugin", 0);
+  document.body.classList.add("preview");
+  if (q.has("about")) $("#legal").classList.add("open");
+  $("#dropclose").addEventListener("click", () => $("#pedal").classList.remove("empty"));
+}
+</script>
+</body>
+</html>

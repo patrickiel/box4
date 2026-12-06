@@ -1,0 +1,87 @@
+cmake_minimum_required(VERSION 3.22)
+
+# The binaries are made for other people's machines, so they must not need what only the build machine has:
+# without this, a macOS build only starts on the macOS version it was built on.
+# Both have to be set before project(). Apple Silicon and Intel in one binary: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Oldest macOS the binaries run on")
+
+project(FW4 VERSION 0.1.0 LANGUAGES C CXX)
+
+# Windows: the C++ runtime goes into the binaries, so no Visual C++ Redistributable has to be installed
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+# FW4: runs the original firmware of DL4 / MM4 / FM4 EPROM images that the user supplies.
+# JUCE 8 (AGPLv3 option) for the WebView editor + dsp56300 (GPLv3): the combination is distributed under AGPLv3.
+# No firmware is part of this project.
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+
+set(THIRD_PARTY ${CMAKE_CURRENT_SOURCE_DIR}/../third_party)
+set(SIM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../sim)
+
+add_subdirectory(${THIRD_PARTY}/JUCE8 JUCE EXCLUDE_FROM_ALL)
+add_subdirectory(${THIRD_PARTY}/dsp56300 dsp56300 EXCLUDE_FROM_ALL)
+
+# the pedal: 8051 core + board glue + DSP emulator
+add_library(fw4core STATIC ${SIM_DIR}/machine.cpp ${SIM_DIR}/machine.h ${SIM_DIR}/mcs51.cpp ${SIM_DIR}/mcs51.h ${SIM_DIR}/sha256.h)
+target_include_directories(fw4core PUBLIC ${SIM_DIR} ${THIRD_PARTY}/dsp56300/source)
+target_link_libraries(fw4core PUBLIC dsp56kEmu)
+
+juce_add_plugin(FW4
+	COMPANY_NAME "Box4 Project"
+	PLUGIN_MANUFACTURER_CODE Fw4x
+	PLUGIN_CODE Fw4p
+	PRODUCT_NAME "Box4"
+	BUNDLE_ID io.github.patrickiel.box4
+	FORMATS VST3 Standalone
+	IS_SYNTH FALSE
+	NEEDS_MIDI_INPUT FALSE
+	NEEDS_MIDI_OUTPUT FALSE
+	EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+	COPY_PLUGIN_AFTER_BUILD FALSE
+	NEEDS_WEB_BROWSER TRUE
+	NEEDS_WEBVIEW2 TRUE
+	VST3_CATEGORIES Fx Delay)
+
+target_sources(FW4 PRIVATE
+	Source/PluginProcessor.cpp Source/PluginProcessor.h
+	Source/PluginEditor.cpp Source/PluginEditor.h
+	Source/WebEditor.cpp Source/WebEditor.h
+	Source/RomLibrary.cpp Source/RomLibrary.h
+	Source/Resampler.h)
+
+# the editor page (ui/index.html) is compiled in
+juce_add_binary_data(FW4Ui SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../ui/index.html)
+
+target_compile_definitions(FW4 PUBLIC
+	JUCE_WEB_BROWSER=1
+	JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
+	JUCE_USE_CURL=0
+	JUCE_VST3_CAN_REPLACE_VST2=0
+	JUCE_DISPLAY_SPLASH_SCREEN=0)
+
+target_link_libraries(FW4 PRIVATE
+	fw4core
+	FW4Ui
+	juce::juce_gui_extra
+	juce::juce_audio_utils
+	juce::juce_audio_processors
+	PUBLIC
+	juce::juce_recommended_config_flags
+	juce::juce_recommended_lto_flags)
+
+# offline test of the processor (not part of the plugin)
+add_executable(fw4test EXCLUDE_FROM_ALL test/main.cpp)
+target_link_libraries(fw4test PRIVATE FW4 juce::juce_recommended_config_flags)
+target_include_directories(fw4test PRIVATE $<TARGET_PROPERTY:FW4,INCLUDE_DIRECTORIES>)
+target_compile_definitions(fw4test PRIVATE $<TARGET_PROPERTY:FW4,COMPILE_DEFINITIONS>)
+
+# loads the built VST3 like a JUCE host does (not part of the plugin)
+juce_add_console_app(fw4host PRODUCT_NAME "fw4host")
+set_target_properties(fw4host PROPERTIES EXCLUDE_FROM_ALL TRUE)
+target_sources(fw4host PRIVATE test/host.cpp)
+target_compile_definitions(fw4host PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(fw4host PRIVATE juce::juce_audio_processors juce::juce_gui_basics juce::juce_recommended_config_flags)

@@ -1,0 +1,57 @@
+#pragma once
+// The editor as the HTML page in ui/index.html, shown in a JUCE 8 WebView. The bridge contract is in the
+// page's script: UI → host events "box4" {type: param|gesture|model|switch|unit|addRoms|romData|romDone},
+// host → UI events "box4" {fn, args} calling window.box4.<fn>(...args).
+
+#include <array>
+#include <memory>
+#include <vector>
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_extra/juce_gui_extra.h>
+
+#include "PluginProcessor.h"
+
+class Fw4WebEditor : public juce::AudioProcessorEditor, private juce::Timer
+{
+public:
+	explicit Fw4WebEditor(Fw4Processor& _p);
+	~Fw4WebEditor() override;
+
+	void resized() override;
+
+	// false when this platform has no usable WebView: the processor falls back to the native editor
+	static bool isSupported();
+
+private:
+	struct Browser;
+
+	static juce::WebBrowserComponent::Options options(Fw4WebEditor& _self);
+	void onUiEvent(const juce::var& _msg);
+	void call(const juce::String& _fn, const juce::Array<juce::var>& _args);
+	void pushAll();
+	void timerCallback() override;
+	void updateLeds();
+	void sendLeds(uint32_t _leds, double _delayMs);
+	void chooseRom();
+
+	juce::RangedAudioParameter* knobParam(int _i) const;
+	juce::RangedAudioParameter* modelParam() const;
+
+	Fw4Processor& m_proc;
+	std::unique_ptr<Browser> m_browser;
+	bool m_loaded = false;
+
+	// what the page shows, to send only changes
+	std::array<float, Fw4Processor::NumKnobs> m_sentKnobs{};
+	int m_sentModel = -1, m_sentProduct = -2;
+	uint32_t m_sentLeds = 0xffffffff, m_sentInstalled = 0xffffffff;	// LEDs: the state once every change sent is due
+	double m_ledsDueMs = 0.0;				// when the last change sent is due
+	juce::String m_sentStatus;
+	std::array<bool, Fw4Processor::NumKnobs> m_dragging{};
+
+	std::unique_ptr<juce::FileChooser> m_chooser;
+	std::vector<juce::MemoryBlock> m_dropped;	// files dropped on the page, until the last of them is here
+
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Fw4WebEditor)
+};

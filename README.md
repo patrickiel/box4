@@ -1,0 +1,128 @@
+# Box4
+
+An audio plugin (VST3 and standalone app) that runs the original firmware of three classic 4-button stompboxes: a delay, a modulation and a filter pedal. It doesn't model the sound; it runs the pedal's own program, so the sound is the pedal's.
+
+You supply the firmware: the image read from your pedal's EPROM chip. The plugin contains none.
+
+![The delay face](docs/dl4.png)
+
+<p>
+  <img src="docs/mm4.png" alt="The modulation face" width="49%">
+  <img src="docs/fm4.png" alt="The filter face" width="49%">
+</p>
+
+## What it needs
+
+- **Windows** 10 or 11, 64-bit. Nothing else has to be installed.
+- **macOS** 10.15 or later, on Apple Silicon or Intel.
+- **Linux** on x86-64 with glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora 36 or anything newer.
+- A host that loads VST3 plugins, or the standalone app. There is no AU version, so it doesn't load in Logic or GarageBand.
+- Any processor these systems run on is fast enough: one instance takes about a tenth of one core of a current desktop processor, and a few times that on an old laptop.
+
+The pedal's face is drawn by the system's web view: WebView2 on Windows (part of Windows 11, and on nearly every Windows 10), WebKitGTK on Linux (`libwebkit2gtk-4.1` or `-4.0`). Where it is missing the plugin still works, with a plainer window.
+
+## Using it
+
+1. **Install.** Copy `Box4.vst3` to your VST3 folder:
+   - Linux: `~/.vst3`
+   - Windows: `C:\Program Files\Common Files\VST3`
+   - macOS: `~/Library/Audio/Plug-Ins/VST3`
+
+   Or run the standalone `Box4` app.
+
+   macOS blocks downloads that are not signed with a paid Apple developer certificate, and Box4 is not. Allow it once in the Terminal, after copying it:
+
+   ```
+   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Box4.vst3
+   ```
+
+   For the app, the same with the path to `Box4.app`.
+2. **Add your firmware.** Open the plugin and drag the image onto it, or click **Add ROMs…**.
+   - A single `.bin`, a whole folder or a `.zip` all work; the plugin finds the images inside.
+   - Each file is checked by SHA-256. Only these images are accepted:
+
+     | Pedal | Version | SHA-256 |
+     |---|---|---|
+     | DL4 | 1.03 | `821eac30cd04b05d3a76b717f95bbb8f06892deb25b7aec285296ce27872ab07` |
+     | MM4 | 1.0 | `fc4a5eeb00133c732254fc5883f1489b7beda0c385bd28ab1825a36a502cadc3` |
+     | FM4 | 1.0 | `278b4cd6dbe9c27699845f8d4220b8a797449465c32def7467184fc72575d04c` |
+
+   - You only do this once. Accepted images are copied to a private folder on your computer and found again by every instance and project:
+     - Linux: `~/.config/Box4/roms`
+     - Windows: `%APPDATA%\Box4\roms`
+     - macOS: `~/Library/Box4/roms`
+3. **Pick the pedal** with the DL4 / MM4 / FM4 buttons at the top. Only installed images can be picked.
+4. **Play.** Everything works as on the pedal:
+   - Turn the selector to choose a model.
+   - Press **A**, **B** or **C** (MM4 and FM4: also **D**) to switch the effect on with that preset. The selector and knobs move to the preset's settings. Press the lit one again to switch the effect off (bypassed signal passes through).
+   - Hold a preset switch for 3 seconds to store the sound you hear in that preset. Its LED flashes when it is stored.
+   - DL4: tap **TAP** for tempo. The MM4 and FM4 have no tap tempo: their fourth switch is preset **D**.
+   - DL4 **Loop Sampler** (the last selector position): **A** records, and while the loop plays it overdubs. **B** plays and stops. **C** plays the loop once; while the loop plays, C stops it at the end of the pass. **TAP** switches half speed on and off. Two quick taps on **TAP** (within about 0.3 s) reverse the loop.
+   - Each knob: drag up and down, Shift for fine control, double-click for the middle position.
+
+Each pedal keeps its own settings. When you switch to another pedal and back, the selector, the knobs and the lit preset are as you left them, whether you stored them in a preset or not. The presets stored on each pedal are kept as well.
+
+A project saves all of this for the three pedals, and which one is chosen. It never contains the firmware.
+
+The plugin also remembers how you left the pedals when no project restores them: a new instance, or the standalone app after a restart, starts with the pedal you used last and all three as they were. This is kept in `Box4.settings`, in the folder that holds `roms`.
+
+## Getting the firmware image (from your own pedal)
+
+The firmware is a 64 KB EPROM (27C512 type, 28-pin, in a socket) on the pedal's main board.
+
+1. Unplug the pedal, open the bottom plate and lift the chip carefully out of its socket. Note which way it faces.
+2. Read it with any EPROM programmer (TL866, T48 or similar) as a **27C512** and save the result as a `.bin` file.
+3. Put the chip back the same way round.
+
+If the plugin says *unknown image*, the read was probably bad (check the chip type and the pins' contact) or your pedal has a version that hasn't been tested. The message shows the file's SHA-256.
+
+## Limits
+
+- One instance takes about a tenth of one CPU core, because it runs two emulated processors in real time. Changing the model takes a few milliseconds more for a moment; at very small buffer sizes (64 samples) on a slow machine that can be heard as a click.
+- Latency is about 6 ms, reported to the host.
+- The MM4 and FM4 model names follow the order printed on the pedals. Which sound sits at which position has not been compared with a real unit.
+- The power-up options of the pedals (alternate bypass with trails, restoring the factory presets) cannot be reached.
+- There is no expression pedal input yet.
+
+## Building
+
+Requirements: CMake ≥ 3.22, a C++17 compiler, and on Linux the WebKitGTK 4.1 and GTK 3 development packages.
+
+```
+git clone --depth 1 --branch 8.0.15 https://github.com/juce-framework/JUCE third_party/JUCE8
+git clone https://github.com/dsp56300/dsp56300 third_party/dsp56300
+git -C third_party/dsp56300 checkout 5694221
+git -C third_party/dsp56300 submodule update --init --recursive
+git -C third_party/dsp56300 apply ../../sim/patches/dsp56300-dl4.patch
+cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release
+cmake --build plugin/build --target FW4_VST3 FW4_Standalone
+```
+
+The results are in `plugin/build/FW4_artefacts/Release/`.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `sim/` | The pedal: 8051 controller core, board wiring, and the DSP on the dsp56300 emulator. `pedalsim` is a command-line version. |
+| `plugin/` | The JUCE plugin: audio, resampling, ROM library, and the WebView editor. |
+| `ui/index.html` | The editor page. Open it in a browser to preview it (`?unit=mm4&demo`). |
+| `tools/` | Analysis scripts used while reverse-engineering. |
+| `docs/` | README screenshots, rendered from the editor page in demo mode (see below). |
+
+To redo the screenshots, serve `ui/` (for example `python3 -m http.server 8765` inside it) and run:
+
+```sh
+for u in dl4 mm4 fm4; do
+  google-chrome --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=1000,640 \
+    --screenshot="docs/$u.png" "http://127.0.0.1:8765/index.html?demo&unit=$u"
+done
+```
+
+## Legal
+
+- **License:** Copyright © 2026 Patrick Demichiel. The code here is free software under the GNU General Public License, version 3 or later ([LICENSE](LICENSE)). A built plugin also contains JUCE 8 (AGPLv3) and dsp56300 (GPLv3), so binaries are distributed as a whole under the GNU Affero General Public License, version 3 ([LICENSE-AGPL-3.0](LICENSE-AGPL-3.0)). There is no warranty.
+- **Source code:** https://github.com/patrickiel/box4. The changes made to dsp56300 are in `sim/patches/`.
+- **Third-party components:** listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). If you pass a binary on, include its `licenses` folder; `plugin/collect-licenses.sh <folder>` creates it.
+- **Firmware:** none is included or downloaded. The firmware is © its owner; use an image read from a pedal you own.
+- **Trademarks:** Line 6, DL4, MM4 and FM4 are trademarks of Yamaha Guitar Group, Inc., named here only to say which firmware the plugin runs. Box4 is an independent project, not affiliated with or endorsed by Yamaha Guitar Group or Line 6. VST is a registered trademark of Steinberg Media Technologies GmbH.
