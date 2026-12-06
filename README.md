@@ -4,11 +4,12 @@ An audio plugin (VST3 and standalone app) that runs the original firmware of thr
 
 You supply the firmware: the image read from your pedal's EPROM chip. The plugin contains none.
 
-![The delay face](docs/dl4.png)
+[![Demo video: Box4 running the three pedals (click to play)](docs/demo-poster.jpg)](docs/demo.mp4)
 
 <p>
-  <img src="docs/mm4.png" alt="The modulation face" width="49%">
-  <img src="docs/fm4.png" alt="The filter face" width="49%">
+  <img src="docs/dl4.png" alt="The delay face" width="32%">
+  <img src="docs/mm4.png" alt="The modulation face" width="32%">
+  <img src="docs/fm4.png" alt="The filter face" width="32%">
 </p>
 
 ## What it needs
