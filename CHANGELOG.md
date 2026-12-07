@@ -3,6 +3,11 @@
 What changed for people who use Box4, newest first. Each release has one section, `## <version> (<date>)`;
 its text becomes the release notes.
 
+## 0.3.2 (2026-12-07)
+
+- Fixed: the delay crackled while you turned a knob, any knob on every model. The sound now changes without crackling as you turn.
+- Nothing else changes: the modulation and filter pedals, your projects and your stored presets play as before.
+
 ## 0.3.1 (2026-12-07)
 
 - Fixed on macOS: Box4 crashed as soon as a pedal started, in Logic, in other hosts and in the standalone app. It happened right after adding the firmware, and from then on every time the host started. The firmware you added was fine and stays installed: nothing has to be added again.
