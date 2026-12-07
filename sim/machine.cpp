@@ -102,6 +102,10 @@ namespace dl4
 		// FM4 model 8 ends a DO loop with a BSR (P:$43C): without this the loop never retires and the DSP stops
 		cfg.supportBranchAtLoopEnd = true;
 		m_dsp->getJit().setConfig(cfg);
+		// The JIT's table of entry points must cover every address the DSP can run. Elsewhere dsp56300 maps it for all of
+		// P memory at once; on macOS it grows it only as far as program memory has been written through the DSP. The boot
+		// loader below writes P memory directly, so the table stayed empty and the first instruction read address 0
+		m_dsp->getJit().notifyProgramMemWrite(static_cast<dsp56k::TWord>(m_mem->sizeP() - 1));
 
 		m_periphX->setDeviceId(0x364);
 		auto& clock = m_periphX->getEsaiClock();
