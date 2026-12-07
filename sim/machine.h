@@ -109,6 +109,8 @@ namespace dl4
 		bool hreqHigh() const;
 
 		void syncMcu();
+		// the DSP waits for the next word of a command: the 8051 runs ahead of it until it has sent the word
+		void runMcuAhead();
 		void runMcu(int64_t _dspInstructions);
 		void stepDsp(uint32_t _instructions);
 		// turns of the wait the DSP is in that can be counted without being run, and which wait: 0 main program, 1 command

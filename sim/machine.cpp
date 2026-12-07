@@ -37,6 +37,9 @@ namespace dl4
 		constexpr int64_t g_dspPerMcuCycle = 100;
 		constexpr int64_t g_dspPerFrame = 2133;
 		constexpr uint32_t g_execPeriod = 200;
+		// how far the 8051 may run ahead of the DSP while the DSP waits for a word inside a command, see
+		// Machine::runMcuAhead: 0.1 s, more than the longest command takes (a model's overlay, ~60 ms)
+		constexpr int64_t g_mcuLead = g_dspPerFrame * Machine::SampleRate / 10;
 
 		// the two places where the DSP programs wait, see Machine::waitingInstructions
 		constexpr dsp56k::TWord g_jmpShort = 0x0c0000;			// JMP xxx, the address in its low 12 bits
@@ -135,6 +138,7 @@ namespace dl4
 				return;
 			m_inPoll = true;
 			syncMcu();
+			runMcuAhead();
 			m_inPoll = false;
 		});
 
@@ -429,6 +433,22 @@ namespace dl4
 		m_inSync = false;
 	}
 
+	void Machine::runMcuAhead()
+	{
+		// Inside a command the DSP waits in its SHI interrupt for each next word. On the board the audio interrupt, at a
+		// higher priority (IPRP = 7: ESAI level 2, SHI level 0), goes on meanwhile. The emulator runs no other interrupt
+		// inside a long one, so the audio stopped for as long as the 8051 took over the command, and came back with a gap
+		// of silent frames: 2-3 ms for each list a moving knob sends (the 8051 works out every value between two words),
+		// a crackle while a knob turns; a millisecond or two around a model's overlay. Here the 8051 runs on until the
+		// word is in, the command takes no DSP time, and the 8051 waits afterwards until the DSP has caught up with it
+		if (m_inSync || m_dsp->getProcessingMode() != dsp56k::DSP::LongInterrupt)
+			return;
+		m_inSync = true;
+		while (m_dspRunning && m_mcuBudget > -g_mcuLead && !hreqHigh())
+			m_mcuBudget -= g_dspPerMcuCycle * m_mcu->step();
+		m_inSync = false;
+	}
+
 	uint64_t Machine::waitingInstructions(int& _kind) const
 	{
 		// Most of the time the DSP waits, in one instruction that jumps onto itself, and the emulator spent nearly
@@ -453,8 +473,9 @@ namespace dl4
 		// Inside a command from the 8051: JCLR onto itself until the next word is in the receive FIFO. In a long
 		// interrupt the emulator runs neither peripherals nor other interrupts, so only the 8051 can end the wait,
 		// and it is clocked by these reads (see setCallbackPoll): it takes its next step once its budget is above
-		// zero. The emulator counts a turn before its read, so that is the turn after these; were it counted after
-		// the read, it would be one later still, and the turn that is run would find nothing new
+		// -g_mcuLead (runMcuAhead), which is at the first read unless it has run that far ahead. The emulator counts a
+		// turn before its read, so that is the turn after these; were it counted after the read, it would be one later
+		// still, and the turn that is run would find nothing new
 		if (op == g_jclrShiEmpty && p[pc + 1] == pc && m_dsp->getProcessingMode() == dsp56k::DSP::LongInterrupt)
 		{
 			auto& shi = m_periphX->getSHI();
@@ -462,7 +483,7 @@ namespace dl4
 				return 0;
 			_kind = 1;
 			const auto unsynced = static_cast<int64_t>(m_dsp->getInstructionCounter() - m_lastDspInstr);
-			const auto untilStep = -(m_mcuBudget + unsynced);
+			const auto untilStep = -(m_mcuBudget + unsynced + g_mcuLead);
 			return untilStep > 0 ? static_cast<uint64_t>(untilStep) : 0;
 		}
 		return 0;
