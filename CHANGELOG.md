@@ -3,6 +3,11 @@
 What changed for people who use Box4, newest first. Each release has one section, `## <version> (<date>)`;
 its text becomes the release notes.
 
+## 0.3.1 (2026-12-07)
+
+- Fixed on macOS: Box4 crashed as soon as a pedal started, in Logic, in other hosts and in the standalone app. It happened right after adding the firmware, and from then on every time the host started. The firmware you added was fine and stays installed: nothing has to be added again.
+- Nothing changes on Windows and Linux.
+
 ## 0.3.0 (2026-12-07)
 
 - Fixed: the knobs now play exactly as set, on all three pedals. Box4 behaved as if an expression pedal were plugged in and half down, which held every knob back: the delay's Mix fully up stayed about half dry, and Delay Time and the other knobs never reached their full range. Mix fully up is now 100% wet, as on the pedal, and presets play exactly the sound stored in them.
