@@ -3,6 +3,13 @@
 What changed for people who use Box4, newest first. Each release has one section, `## <version> (<date>)`;
 its text becomes the release notes.
 
+## 0.3.0 (2026-12-07)
+
+- Fixed: the knobs now play exactly as set, on all three pedals. Box4 behaved as if an expression pedal were plugged in and half down, which held every knob back: the delay's Mix fully up stayed about half dry, and Delay Time and the other knobs never reached their full range. Mix fully up is now 100% wet, as on the pedal, and presets play exactly the sound stored in them.
+- Your projects and stored presets load as before, but they may sound different now, because they play their real settings.
+- New: the **Input** button in the top bar. **Auto** (the default): a signal on one input side only, such as a guitar on one channel, plays on both sides, as with one cable in the pedal's Left/Mono input. Real stereo stays stereo, and nothing is ever taken away. **Stereo**: left and right always stay apart.
+- The window can now be resized to any shape; in a narrow window the knobs move under the selector. The pedal's state is now shown under the pedal, next to the switches.
+
 ## 0.2.1 (2026-12-06)
 
 - Fixed on Linux: on most systems the Box4 window stayed empty, so there was no pedal and no way to add firmware. The pedal now appears, and nothing extra has to be installed.
