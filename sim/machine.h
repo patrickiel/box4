@@ -33,7 +33,7 @@ namespace dl4
 		std::string name;
 		std::vector<uint8_t> bytes;
 		uint32_t switchTable = 0;		// 16 x u16: rotary code → model
-		uint8_t liveSettings = 0;		// idata: model, then the five knobs (value >> 2) as the effect runs now
+		uint8_t liveSettings = 0;		// idata: model, then the five knobs (value >> 2) heel down: as the effect runs with no pedal
 		uint8_t effectOn = 0;			// idata: 1 while a preset has the effect on (DL4: the mode byte 0x85)
 	};
 
@@ -50,6 +50,9 @@ namespace dl4
 
 		// ADC values for the footswitch ladder (channel 6): state → a value inside its range
 		static constexpr uint8_t FootswitchReleased = 255;
+		// expression pedal input (channel 7): heel down, which is also what the firmware plays with no pedal
+		static constexpr int ExpressionAdc = 7;
+		static constexpr uint8_t ExpressionHeel = 0;
 
 		explicit Machine(const Image& _image);
 		~Machine();

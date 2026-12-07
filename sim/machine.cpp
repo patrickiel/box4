@@ -22,9 +22,9 @@ namespace dl4
 		struct Known { const char* sha256; Product product; const char* name; uint32_t switchTable; uint8_t liveSettings; uint8_t effectOn; };
 		constexpr Known g_known[] =
 		{
-			{"821eac30cd04b05d3a76b717f95bbb8f06892deb25b7aec285296ce27872ab07", Product::DL4, "DL4 1.03", 0x8C0E, 0x7B, 0x85},
-			{"fc4a5eeb00133c732254fc5883f1489b7beda0c385bd28ab1825a36a502cadc3", Product::MM4, "MM4 1.0", 0x99D5, 0x64, 0x6B},
-			{"278b4cd6dbe9c27699845f8d4220b8a797449465c32def7467184fc72575d04c", Product::FM4, "FM4 1.0", 0xB9C0, 0x65, 0x6C},
+			{"821eac30cd04b05d3a76b717f95bbb8f06892deb25b7aec285296ce27872ab07", Product::DL4, "DL4 1.03", 0x8C0E, 0x71, 0x85},
+			{"fc4a5eeb00133c732254fc5883f1489b7beda0c385bd28ab1825a36a502cadc3", Product::MM4, "MM4 1.0", 0x99D5, 0x5E, 0x6B},
+			{"278b4cd6dbe9c27699845f8d4220b8a797449465c32def7467184fc72575d04c", Product::FM4, "FM4 1.0", 0xB9C0, 0x5F, 0x6C},
 		};
 
 		constexpr dsp56k::TWord g_programMemory = 0x10000;		// words of P memory
@@ -83,6 +83,9 @@ namespace dl4
 	{
 		m_adc.fill(128);
 		m_adc[6] = FootswitchReleased;
+		// no expression pedal: its input reads heel down, and the knobs play as they are. At 128 the firmware took
+		// a pedal half way down, blending every knob with the toe-down snapshot (DL4 Mix at most about 50 % wet)
+		m_adc[ExpressionAdc] = ExpressionHeel;
 		m_eeprom.fill(0xffff);
 
 		// DSP

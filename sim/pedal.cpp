@@ -4,6 +4,7 @@
 // --adc sets raw 8 bit ADC readings; --knobs sets the knob channels (0..255 each, see NOTES.md for the order).
 // --settle: seconds of silence after power-up before the input starts (boot, model load).
 // --no-skip: run every turn of the DSP's waits (see Machine::setSkipWaits): slower, the same output.
+// PEDAL_PEEK=13,18 (hex X addresses): at the end, print those DSP words, the live settings and the 8051's idata.
 
 #include <algorithm>
 #include <cmath>
@@ -151,6 +152,19 @@ int main(int argc, char** argv)
 		}
 	}
 
+	// PEDAL_PEEK=18,17: print these DSP X words (hex addresses) at the end, with the live settings
+	if (const char* pk = std::getenv("PEDAL_PEEK"))
+	{
+		const auto s = m.liveSettings();
+		std::fprintf(stderr, "live model %d knobs", s.model);
+		for (const auto k : s.knobs) std::fprintf(stderr, " %d", k);
+		std::fprintf(stderr, "\n");
+		for (const auto& a : split(pk, ','))
+			std::fprintf(stderr, "  x:%s = %06x\n", a.c_str(), m.peekX(static_cast<uint32_t>(std::stoul(a, nullptr, 16))));
+		for (int a = 0; a < 256; ++a)
+			std::fprintf(stderr, "%s%02x", a % 16 ? " " : a ? "\niram " : "iram ", m.mcuIram(static_cast<uint8_t>(a)));
+		std::fprintf(stderr, "\n");
+	}
 	if (std::getenv("PEDAL_LEDS"))
 		std::fprintf(stderr, "leds %08x  mode(0x85) %02x\n", m.leds(), m.mcuIram(0x85));
 	float peak = 0; double rms = 0;

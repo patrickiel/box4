@@ -188,7 +188,7 @@ int main(int argc, char** argv)
 			auto* time = ft.state().getParameter(Fw4Processor::KnobIds[0]);
 			time->setValueNotifyingHost(0.5f);
 			runFor(0.5);
-			time->setValueNotifyingHost(0.2f);	// 150 ms echoes: 50 ms on, 100 off
+			time->setValueNotifyingHost(0.15f);	// 150 ms echoes: 50 ms on, 100 off
 			runFor(1.0);
 			std::array<Fw4Processor::LedChange, 256> ch;
 			while (ft.takeLedChanges(ch.data(), static_cast<int>(ch.size())) > 0) {}
@@ -382,6 +382,7 @@ int main(int argc, char** argv)
 	// changing the unit as a host does it: blocks at the pace of real time, a steady tone going in. The unit that
 	// plays goes on until the next one has started, then the two crossfade: never the dry tone, never a step
 	q->setNonRealtime(false);
+	float lastStep = 0.0f;	// largest step of the unit that plays, from the last change on
 	for (const auto next : {dl4::Product::MM4, dl4::Product::FM4, dl4::Product::DL4})
 	{
 		if (!(units >> static_cast<int>(next) & 1))
@@ -431,9 +432,11 @@ int main(int argc, char** argv)
 			for (size_t i = std::max<size_t>(a, 1); i < e; ++i) m = std::max(m, std::abs(wet[i] - wet[i - 1]));
 			return m;
 		};
-		const float stepFade = step(-0.02, 0.1), stepAfter = step(0.2, 1.0);
-		std::printf("to %s: on after %.2f s (%d blocks starting, %d bypassed, %d dry; want 0 bypassed, 0 dry), largest step %.4f in the crossfade, %.4f after it\n",
-			fq.romStatus().toRawUTF8(), startedAfter, blocksStarting, blocksBypassed, blocksDry, stepFade, stepAfter);
+		// the unit before plays on its own up to the change, and since the last change: a sound of its own (a sweeping
+		// filter) can have steps as large as any in the crossfade
+		const float stepFade = step(-0.02, 0.1), stepAfter = step(0.2, 1.0), stepOld = std::max(lastStep, step(-0.3, -0.02));
+		std::printf("to %s: on after %.2f s (%d blocks starting, %d bypassed, %d dry; want 0 bypassed, 0 dry), largest step %.4f in the crossfade, %.4f after it, %.4f before\n",
+			fq.romStatus().toRawUTF8(), startedAfter, blocksStarting, blocksBypassed, blocksDry, stepFade, stepAfter, stepOld);
 		std::printf("  level around the change (20 ms steps):");
 		for (int w = -5; w < 15 && switchedAt >= 0; ++w)
 		{
@@ -442,7 +445,8 @@ int main(int argc, char** argv)
 			std::printf(" %.3f", std::sqrt(e / n));
 		}
 		std::printf("\n");
-		bad += blocksBypassed != 0 || blocksDry != 0 || switchedAt < 0 || stepFade > 2.0f * stepAfter + 0.002f;
+		bad += blocksBypassed != 0 || blocksDry != 0 || switchedAt < 0 || stepFade > 2.0f * std::max(stepAfter, stepOld) + 0.002f;
+		lastStep = step(0.1, 2.0);
 	}
 
 	// DL4 tap tempo: from the second tap the firmware sets the delay time, and the Delay Time knob follows it
