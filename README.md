@@ -62,6 +62,9 @@ The pedal's face is drawn by the system's web view: WebView2 on Windows (part of
    - DL4: tap **TAP** for tempo. The MM4 and FM4 have no tap tempo: their fourth switch is preset **D**.
    - DL4 **Loop Sampler** (the last selector position): **A** records, and while the loop plays it overdubs. **B** plays and stops. **C** plays the loop once; while the loop plays, C stops it at the end of the pass. **TAP** switches half speed on and off. Two quick taps on **TAP** (within about 0.3 s) reverse the loop.
    - Each knob: drag up and down, Shift for fine control, double-click for the middle position.
+   - **Input** (top bar; click to change). Stereo in, stereo out, as on the pedal.
+     - **Auto** (the default): a signal on one input side only, such as a guitar on the left channel, plays on both sides, as with one cable in the pedal's Left/Mono input. A side counts as empty when it stays below -80 dB for half a second; as soon as both sides play, they stay apart. Nothing is ever taken away from a stereo input.
+     - **Stereo**: left and right always stay apart, as they come.
 
 Each pedal keeps its own settings. When you switch to another pedal and back, the selector, the knobs and the lit preset are as you left them, whether you stored them in a preset or not. The presets stored on each pedal are kept as well.
 
@@ -118,7 +121,7 @@ To redo the screenshots, serve `ui/` (for example `python3 -m http.server 8765` 
 
 ```sh
 for u in dl4 mm4 fm4; do
-  google-chrome --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=1000,640 \
+  google-chrome --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=940,670 \
     --screenshot="docs/$u.png" "http://127.0.0.1:8765/index.html?demo&unit=$u"
 done
 ```

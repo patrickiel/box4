@@ -13,21 +13,35 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden;
   font: 14px/1.2 "Helvetica Neue", Helvetica, Arial, "Liberation Sans", "Nimbus Sans", sans-serif; user-select: none; -webkit-user-select: none; }
-#stage { position: absolute; left: 50%; top: 50%; width: 960px; height: 600px; transform-origin: 50% 50%; }
+/* Two layouts, and the page takes the one that comes out larger in the window (fit() at the end of the script):
+   wide, as on the pedals (selector and knobs side by side), and narrow, for narrower windows (knobs under the
+   selector). Each lays out at its own size and scales to fit */
+#stage { position: absolute; left: 50%; top: 50%; width: 900px; height: 640px; transform-origin: 50% 50%;
+  display: flex; flex-direction: column; }
+body.narrow #stage { width: 700px; height: 790px; }
 
-/* bar above the pedal */
-#bar { height: 48px; display: flex; align-items: center; gap: 18px; padding: 0 6px 4px; color: var(--muted); font-size: calc(15px * var(--m, 1)); }
-#bar .name { color: var(--ink); font-weight: 700; letter-spacing: .1em; font-size: calc(16px * var(--m, 1)); }
+/* bar above the pedal: name and units at the left, buttons at the right */
+#bar { height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 6px 4px; color: var(--muted); font-size: calc(15px * var(--m, 1)); white-space: nowrap; }
+#bar .gap { flex: 1; }
+#bar .name { color: var(--ink); font-weight: 700; letter-spacing: .1em; font-size: calc(16px * var(--m, 1)); margin-right: 8px; }
 #units { display: flex; gap: 2px; }
-#units button { font: inherit; letter-spacing: .06em; padding: 6px 14px; border: 1px solid #34363a; background: transparent; color: var(--muted); cursor: pointer; }
+#units button { font: inherit; letter-spacing: .06em; padding: 6px 13px; border: 1px solid #34363a; background: transparent; color: var(--muted); cursor: pointer; }
 #units button:first-child { border-radius: 3px 0 0 3px; } #units button:last-child { border-radius: 0 3px 3px 0; }
 #units button.on { background: #2a2c30; color: var(--ink); border-color: #4a4d52; }
 #units button:disabled { opacity: .35; cursor: default; }
-#add, #about { font: inherit; padding: 6px 14px; border: 1px solid #34363a; border-radius: 3px; background: transparent; color: var(--ink); cursor: pointer; }
+#add, #about { font: inherit; padding: 6px 12px; border: 1px solid #34363a; border-radius: 3px; background: transparent; color: var(--ink); cursor: pointer; }
 #add:hover, #about:hover, #units button:not(:disabled):hover { border-color: #5a5d63; }
-/* status, at the right: the pedal's state as a pill, then what the switches do about it. Both are as wide as
-   the longest text they can show (hidden .sz copies set the size), so nothing moves when the text changes */
-#status { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 12px; white-space: nowrap; }
+/* Input: one button, Auto or Stereo; as wide as the longer, so nothing moves */
+#input { display: inline-grid; font: inherit; padding: 6px 12px; border: 1px solid #34363a; border-radius: 3px; background: transparent;
+  color: var(--ink); cursor: pointer; white-space: nowrap; }
+#input > * { grid-area: 1 / 1; text-align: left; }
+#input .v { color: var(--muted); }
+#input:hover { border-color: #5a5d63; }
+/* status, under the pedal, by the switches it is about: the pedal's state as a pill, then what the switches do
+   about it. Both are as wide as the longest text they can show (hidden .sz copies set the size), so nothing moves
+   when the text changes */
+#foot { height: 44px; flex: none; display: flex; align-items: center; padding: 4px 0 0; color: var(--muted); font-size: calc(15px * var(--m, 1)); }
+#status { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
 #state, #hint { display: inline-grid; min-width: 0; }
 #state > *, #hint > * { grid-area: 1 / 1; }
 .sz { visibility: hidden; }
@@ -35,19 +49,19 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 #state { visibility: hidden; padding: 5px 12px; border-radius: 999px; background: #232528;
   border: 1px solid #34363a; color: var(--ink); font-weight: 600; text-align: center; }
 #state.show { visibility: visible; }
-/* a passing note (import results) stands in for the hint. It may be longer than any hint: it has the free width
-   of the bar, and the pill makes way when the note needs its place */
-#note { display: none; position: absolute; right: 0; top: 0; bottom: 0; max-width: 100%; align-items: center; color: var(--ink); }
+/* a passing note (import results) stands in for the hint. It may be longer than any hint: it has the width of
+   the line, and the pill makes way when the note needs its place (showNote) */
+#note { display: none; position: absolute; left: 0; top: 0; bottom: 0; max-width: 100%; align-items: center; color: var(--ink); }
 #note span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #status.noting #note { display: flex; }
 #status.noting #hint, #status.wide #state { visibility: hidden; }
 
 /* the enclosure */
-#pedal { position: relative; height: 552px; border-radius: 10px; padding: 28px 34px 0;
+#pedal { position: relative; flex: 1; min-height: 0; border-radius: 10px; padding: 28px 34px 0;
   background: linear-gradient(180deg, var(--enc) 0%, var(--enc-dark) 100%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -2px 0 rgba(0,0,0,.25), 0 12px 30px rgba(0,0,0,.45); }
 #pedal.empty > :not(#drop) { opacity: .35; pointer-events: none; }
-.rule { position: absolute; left: 34px; right: 34px; top: 330px; height: 1px; background: rgba(255,255,255,.22); }
+.rule { margin-top: 12px; height: 1px; background: rgba(255,255,255,.22); }
 
 /* top row */
 #top { display: flex; align-items: flex-start; height: 290px; }
@@ -62,6 +76,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 #sel .lead path { stroke-width: 1; opacity: .42; }
 #sel .lead path.on { stroke-width: 1.5; opacity: .95; }
 #knobs { flex: 1; display: flex; justify-content: space-between; padding: 105px 0 0 14px; gap: 6px; }
+/* narrow: the selector centred on top (its names reach further left than right, hence the shift), the knobs in a
+   row under it */
+body.narrow #top { flex-direction: column; align-items: center; height: auto; }
+body.narrow #sel { margin-left: 24px; }
+body.narrow #knobs { width: 100%; flex: none; padding: 14px 0 0; }
+body.narrow #feet { padding-top: 30px; }
+body.narrow .foot .sub { letter-spacing: .02em; }
 .cell { flex: 1 1 0; min-width: 0; text-align: center; display: flex; flex-direction: column; align-items: center; }
 .cell .title { margin-top: 16px; max-width: 100%; font-size: calc(15px * (1 + (var(--m, 1) - 1) / 2)); font-weight: 700; letter-spacing: .03em;
   line-height: 1.15; text-wrap: balance; }
@@ -78,8 +99,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 #selknob { position: absolute; left: 134px; top: 105px; width: 80px; height: 80px; cursor: grab; }
 
 /* footswitch row */
-#feet { display: flex; justify-content: space-between; padding: 36px 10px 0; }
-.foot { width: 210px; text-align: center; white-space: nowrap; }
+#feet { display: flex; justify-content: space-between; gap: 8px; padding: 36px 0 0; }
+.foot { flex: 1 1 0; min-width: 0; text-align: center; }
 .led { width: 12px; height: 12px; margin: 0 auto 22px; border-radius: 50%; background: #3a1212;
   box-shadow: inset 0 1px 2px rgba(0,0,0,.6), 0 0 0 2px rgba(0,0,0,.25); }
 .led.red { background: #ff3b2f; box-shadow: 0 0 10px 2px rgba(255,59,47,.55), inset 0 -1px 2px rgba(0,0,0,.3); }
@@ -90,7 +111,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   box-shadow: 0 0 0 5px #9a9da2, 0 0 0 7px rgba(0,0,0,.3), 0 6px 10px rgba(0,0,0,.45); }
 .sw.down { transform: translateY(2px) scale(.97); box-shadow: 0 0 0 5px #8e9196, 0 0 0 7px rgba(0,0,0,.3), 0 3px 5px rgba(0,0,0,.45); }
 .foot .title { margin-top: 18px; font-size: calc(17px * (1 + (var(--m, 1) - 1) / 2)); font-weight: 700; letter-spacing: .12em; }
-.foot .sub { margin-top: 5px; font-size: calc(14px * var(--m, 1)); letter-spacing: .06em; opacity: .78; min-height: 17px; }
+.foot .sub { margin-top: 5px; font-size: calc(14px * var(--m, 1)); letter-spacing: .06em; opacity: .78; min-height: 17px; text-wrap: balance; }
 #unitname { position: absolute; right: 34px; top: 22px; font-size: calc(15px * var(--m, 1)); letter-spacing: .3em; opacity: .6; }
 
 /* no image installed yet */
@@ -130,9 +151,10 @@ body.preview #drop .close { display: block; }
   <div id="bar">
     <span class="name">BOX4</span>
     <div id="units"></div>
+    <span class="gap"></span>
+    <button id="input" title="Click to change. Auto: a signal on one input side only, like a guitar on one channel, plays on both sides, as with one cable in the pedal's Left/Mono input. Stereo: left and right stay apart."><span class="sz">Input: Stereo</span><span class="txt">Input: <span class="v">Auto</span></span></button>
     <button id="add">Add ROMs&hellip;</button>
     <button id="about">About</button>
-    <span id="status"><span id="state"><span class="txt"></span></span><span id="hint"><span class="txt"></span></span><span id="note"><span></span></span></span>
   </div>
   <div id="pedal" class="empty">
     <div id="top">
@@ -150,6 +172,9 @@ body.preview #drop .close { display: block; }
       <div class="small">64 KB .bin images, .zip files or folders &middot; DL4 1.03, MM4 1.0, FM4 1.0<br>
       No firmware ships with Box4: read it from your own pedal's EPROM.</div>
     </div></div>
+  </div>
+  <div id="foot">
+    <span id="status"><span id="state"><span class="txt"></span></span><span id="hint"><span class="txt"></span></span><span id="note"><span></span></span></span>
   </div>
   <div id="legal"><div class="box">
     <button class="close" id="legalclose" title="Close">&times;</button>
@@ -189,12 +214,12 @@ const UNITS = {
       "Vowel Envelope", "Pulse Filter", "Spinning Wah", "Trail Filter", "Slow Filter",
       "Octave Synth", "Square Synth", "Attack Synth", "String Synth", "Growl Synth", "Q Filter"] },
 };
-const S = { unit: "dl4", installed: {}, versions: {}, model: 7, k: [0.5, 0.5, 0.5, 0.5, 0.5], leds: ["off", "off", "off", "off"] };
+const S = { unit: "dl4", installed: {}, versions: {}, model: 7, k: [0.5, 0.5, 0.5, 0.5, 0.5], leds: ["off", "off", "off", "off"], input: 0 };
 const $ = (q) => document.querySelector(q);
 
 // ---------------------------------------------------------------- host bridge
 // UI -> host: event "box4" {type: param {id, value}, gesture {id, begin}, model {value}, switch {index, down},
-//   unit {id}, addRoms {}, romData {name, data (base64)} for every file of a drop, then romDone {}}
+//   input {value: 0 Auto, 1 Stereo}, unit {id}, addRoms {}, romData {name, data (base64)} for every file of a drop, then romDone {}}
 // Host -> UI: event "box4" {fn, args} -> window.box4[fn](...args)
 const bridge = (() => {
   const j = window.__JUCE__;
@@ -367,6 +392,18 @@ function setUnit(id) {
   }, { passive: false });
 })();
 
+// ---------------------------------------------------------------- Input: Auto / Stereo
+const INPUT = ["Auto", "Stereo"];
+function renderInput() {
+  $("#input .v").textContent = INPUT[S.input] || INPUT[0];
+}
+$("#input").addEventListener("click", () => {
+  S.input = (S.input + 1) % INPUT.length;
+  renderInput();
+  bridge.send("input", { value: S.input });
+});
+renderInput();
+
 // ---------------------------------------------------------------- ROMs: button and drag & drop
 for (const b of ["#add", "#pick"]) $(b).addEventListener("click", () => bridge.send("addRoms"));
 
@@ -438,11 +475,15 @@ function showHint(text) {
 }
 // a note in place of the hint, for ms milliseconds (0: until the next one)
 function showNote(text, ms) {
-  const st = $("#status"), n = $("#note");
+  const st = $("#status"), n = $("#note"), at = $("#state").classList.contains("show") ? $("#hint").offsetLeft : 0;
   n.firstChild.textContent = text;
   n.title = text;
   st.classList.add("noting");
-  st.classList.toggle("wide", n.offsetWidth > $("#hint").offsetWidth);
+  // in the hint's place, or from the start of the line, over the pill, when it needs more room than that
+  n.style.left = "0";
+  const wide = n.offsetWidth > st.clientWidth - at;
+  st.classList.toggle("wide", wide);
+  n.style.left = wide ? "0" : at + "px";
   clearTimeout(noteTimer);
   noteTimer = ms ? setTimeout(() => st.classList.remove("noting", "wide"), ms) : 0;
 }
@@ -455,6 +496,8 @@ window.box4 = {
     if (any && info.unit !== S.unit) setUnit(info.unit); else buildUnits();
   },
   setParam: (i, v) => setKnob(i, v, false),
+  // Input: 0 Auto, 1 Stereo
+  setInput: (v) => { S.input = v; renderInput(); },
   // files dragged over the plugin window where the host sees the drag, not the page (Linux)
   setDragging: (on) => document.body.classList.toggle("dragging", !!on),
   setModel: (i) => setModel(i, false),
@@ -485,8 +528,13 @@ if (bridge.live && window.__JUCE__.backend.addEventListener)
   window.__JUCE__.backend.addEventListener("box4", (m) => window.box4[m.fn]?.(...(m.args || [])));
 
 // ---------------------------------------------------------------- scaling and boot
+// the size each layout lays out at, with a margin round it (the plugin's window sizes are in WebEditor.cpp)
+const LAYOUTS = { wide: [940, 670], narrow: [740, 820] };
 function fit() {
-  const s = Math.min(innerWidth / 1000, innerHeight / 640);
+  const scale = ([w, h]) => Math.min(innerWidth / w, innerHeight / h);
+  const narrow = scale(LAYOUTS.narrow) > scale(LAYOUTS.wide);
+  const s = scale(narrow ? LAYOUTS.narrow : LAYOUTS.wide);
+  if (document.body.classList.contains("narrow") !== narrow) document.body.classList.toggle("narrow", narrow);
   $("#stage").style.transform = `translate(-50%, -50%) scale(${s})`;
   // the page scales as a whole; below ~85% the small text grows against it (up to 12%) so it stays readable
   document.documentElement.style.setProperty("--m", Math.min(1.12, Math.max(1, 0.85 / s)));

@@ -1,6 +1,6 @@
 #pragma once
 // The editor as the HTML page in ui/index.html, shown in a JUCE 8 WebView. The bridge contract is in the
-// page's script: UI → host events "box4" {type: param|gesture|model|switch|unit|addRoms|romData|romDone},
+// page's script: UI → host events "box4" {type: param|gesture|model|input|switch|unit|addRoms|romData|romDone},
 // host → UI events "box4" {fn, args} calling window.box4.<fn>(...args).
 
 #include <array>
@@ -45,6 +45,7 @@ private:
 
 	juce::RangedAudioParameter* knobParam(int _i) const;
 	juce::RangedAudioParameter* modelParam() const;
+	juce::RangedAudioParameter* inputParam() const;
 
 	Fw4Processor& m_proc;
 	std::unique_ptr<Browser> m_browser;
@@ -52,7 +53,7 @@ private:
 
 	// what the page shows, to send only changes
 	std::array<float, Fw4Processor::NumKnobs> m_sentKnobs{};
-	int m_sentModel = -1, m_sentProduct = -2;
+	int m_sentModel = -1, m_sentProduct = -2, m_sentInput = -1;
 	uint32_t m_sentLeds = 0xffffffff, m_sentInstalled = 0xffffffff;	// LEDs: the state once every change sent is due
 	double m_ledsDueMs = 0.0;				// when the last change sent is due
 	juce::String m_sentStatus;

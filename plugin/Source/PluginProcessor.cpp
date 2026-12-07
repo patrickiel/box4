@@ -82,6 +82,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Fw4Processor::createLayout()
 	const char* names[NumKnobs] = {"Knob 1", "Knob 2", "Knob 3", "Knob 4", "Mix"};
 	for (int k = 0; k < NumKnobs; ++k)
 		l.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{KnobIds[k], 1}, names[k], juce::NormalisableRange<float>(0.0f, 1.0f), 0.5f));
+	l.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{InputId, 1}, "Input", juce::StringArray{"Auto", "Stereo"}, InputAuto));
 	return l;
 }
 
@@ -539,6 +540,7 @@ void Fw4Processor::prepareToPlay(const double _sampleRate, const int _blockSize)
 
 	const auto maxIn = static_cast<size_t>(_blockSize) + 64;
 	m_inL.resize(maxIn); m_inR.resize(maxIn);
+	m_srcL.resize(maxIn); m_srcR.resize(maxIn);
 	m_outL.resize(maxIn); m_outR.resize(maxIn);
 	m_mIn.resize(2 * g_chunk); m_mOut.resize(2 * g_chunk); m_mOld.resize(2 * g_chunk);
 
@@ -755,6 +757,12 @@ void Fw4Processor::processBlock(juce::AudioBuffer<float>& _buffer, juce::MidiBuf
 
 	const float* inL = _buffer.getReadPointer(0);
 	const float* inR = _buffer.getReadPointer(chIn > 1 ? 1 : 0);
+	if (chIn > 1 && static_cast<size_t>(n) <= m_srcL.size())
+	{
+		feedEmptySide(inL, inR, n, static_cast<int>(m_state.getRawParameterValue(InputId)->load()) == InputAuto);
+		inL = m_srcL.data();
+		inR = m_srcR.data();
+	}
 
 	// an offline render has no reason to play the first part without the unit: wait for it
 	if (isNonRealtime() && m_starting.load())
@@ -812,6 +820,41 @@ void Fw4Processor::processBlock(juce::AudioBuffer<float>& _buffer, juce::MidiBuf
 	_buffer.copyFrom(0, 0, m_inL.data(), n);
 	if (chOut > 1)
 		_buffer.copyFrom(1, 0, m_inR.data(), n);
+}
+
+void Fw4Processor::feedEmptySide(const float* _l, const float* _r, const int _n, const bool _auto)
+{
+	// Input Stereo: both sides as they come (ramped back from a filled side)
+	// It never takes signal away: only a side below -80 dBFS (an unused input, its noise included) is filled, and
+	// only once it has been that quiet for half a second while nothing or only the other side played. The count goes
+	// on through silence, so a mono source has both sides from its first note. The moment both sides play, they are
+	// apart again
+	constexpr float silent = 1.0e-4f;	// -80 dBFS
+	bool anyL = false, anyR = false;
+	for (int i = 0; i < _n; ++i)
+	{
+		anyL |= std::abs(_l[i]) > silent;
+		anyR |= std::abs(_r[i]) > silent;
+	}
+	m_silentL = anyL ? 0 : m_silentL + static_cast<size_t>(_n);
+	m_silentR = anyR ? 0 : m_silentR + static_cast<size_t>(_n);
+	const auto hold = static_cast<size_t>(0.5 * m_hostRate);
+	if (!_auto || (anyL && anyR))
+		m_emptySide = 0;
+	else if (anyL && m_silentR >= hold)
+		m_emptySide = 2;
+	else if (anyR && m_silentL >= hold)
+		m_emptySide = 1;
+
+	const float targetL = m_emptySide == 1 ? 1.0f : 0.0f, targetR = m_emptySide == 2 ? 1.0f : 0.0f;
+	const float step = 1.0f / (0.005f * static_cast<float>(m_hostRate));
+	for (int i = 0; i < _n; ++i)
+	{
+		m_fillL += juce::jlimit(-step, step, targetL - m_fillL);
+		m_fillR += juce::jlimit(-step, step, targetR - m_fillR);
+		m_srcL[static_cast<size_t>(i)] = _l[i] + m_fillL * (_r[i] - _l[i]);
+		m_srcR[static_cast<size_t>(i)] = _r[i] + m_fillR * (_l[i] - _r[i]);
+	}
 }
 
 Fw4Processor::Memory Fw4Processor::memory() const

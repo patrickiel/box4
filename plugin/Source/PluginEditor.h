@@ -29,6 +29,9 @@ private:
 	juce::Label m_status;
 	juce::ComboBox m_model;
 	std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> m_modelAttachment;
+	juce::Label m_inputLabel{{}, "Input"};
+	juce::ComboBox m_input;
+	std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> m_inputAttachment;
 
 	std::array<juce::Slider, Fw4Processor::NumKnobs> m_knobs;
 	std::array<juce::Label, Fw4Processor::NumKnobs> m_knobLabels;

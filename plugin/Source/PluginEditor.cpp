@@ -31,6 +31,14 @@ Fw4Editor::Fw4Editor(Fw4Processor& _p) : AudioProcessorEditor(_p), m_proc(_p)
 
 	addAndMakeVisible(m_model);
 	addAndMakeVisible(m_unit);
+
+	m_inputLabel.setColour(juce::Label::textColourId, g_text);
+	m_inputLabel.setJustificationType(juce::Justification::centredRight);
+	addAndMakeVisible(m_inputLabel);
+	m_input.addItemList({"Auto", "Stereo"}, 1);
+	m_input.setTooltip("Auto: a signal on one input side only, like a guitar on one channel, plays on both sides. Stereo: left and right stay apart");
+	addAndMakeVisible(m_input);
+	m_inputAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(m_proc.state(), Fw4Processor::InputId, m_input);
 	m_unit.onChange = [this]
 	{
 		const int id = m_unit.getSelectedId();
@@ -177,6 +185,8 @@ void Fw4Editor::resized()
 	m_unit.setBounds(row.removeFromLeft(90));
 	row.removeFromLeft(10);
 	m_model.setBounds(row.removeFromLeft(220));
+	m_input.setBounds(row.removeFromRight(90));
+	m_inputLabel.setBounds(row.removeFromRight(60));
 
 	r.removeFromTop(14);
 	auto knobs = r.removeFromTop(130);

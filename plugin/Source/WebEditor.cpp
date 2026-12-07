@@ -9,7 +9,10 @@
 
 namespace
 {
-	constexpr int g_width = 1000, g_height = 640;	// the page lays out for this and scales to fit
+	// The page has two layouts, wide (selector and knobs side by side) and narrow (knobs under the selector), and
+	// takes the one that comes out larger in the window, scaled to fit: these are their sizes, margin included
+	// (LAYOUTS in ui/index.html). The window opens wide, at 80%, and may take any shape
+	constexpr int g_wideW = 940, g_wideH = 670, g_narrowH = 820;
 
 
 	std::vector<std::byte> pageBytes()
@@ -85,11 +88,10 @@ Fw4WebEditor::Fw4WebEditor(Fw4Processor& _p) : AudioProcessorEditor(_p), m_proc(
 	addAndMakeVisible(*m_browser);
 
 	setResizable(true, true);
-	// below ~72% the text gets too small to read, even with the page enlarging it at small sizes
-	setResizeLimits(g_width * 18 / 25, g_height * 18 / 25, g_width * 2, g_height * 2);
-	if (auto* c = getConstrainer())
-		c->setFixedAspectRatio(static_cast<double>(g_width) / g_height);
-	setSize(g_width * 4 / 5, g_height * 4 / 5);
+	// below ~66% the text gets too small to read, even with the page enlarging it at small sizes: at the smallest
+	// window the wide layout still comes out at that
+	setResizeLimits(g_wideW * 2 / 3, g_wideH * 2 / 3, g_wideW * 2, g_narrowH * 2);
+	setSize(g_wideW * 4 / 5, g_wideH * 4 / 5);
 
 	m_browser->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
 	startTimerHz(30);
@@ -116,6 +118,11 @@ juce::RangedAudioParameter* Fw4WebEditor::knobParam(const int _i) const
 juce::RangedAudioParameter* Fw4WebEditor::modelParam() const
 {
 	return m_proc.state().getParameter("model");
+}
+
+juce::RangedAudioParameter* Fw4WebEditor::inputParam() const
+{
+	return m_proc.state().getParameter(Fw4Processor::InputId);
 }
 
 void Fw4WebEditor::call(const juce::String& _fn, const juce::Array<juce::var>& _args)
@@ -161,6 +168,15 @@ void Fw4WebEditor::onUiEvent(const juce::var& _msg)
 		p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(m)));
 		p->endChangeGesture();
 		m_sentModel = m;
+	}
+	else if (type == "input")
+	{
+		const int v = juce::jlimit(0, 1, static_cast<int>(_msg["value"]));
+		auto* p = inputParam();
+		p->beginChangeGesture();
+		p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(v)));
+		p->endChangeGesture();
+		m_sentInput = v;
 	}
 	else if (type == "switch")
 	{
@@ -243,6 +259,7 @@ void Fw4WebEditor::pushAll()
 		return;
 	m_sentProduct = -2;
 	m_sentModel = -1;
+	m_sentInput = -1;
 	m_sentKnobs.fill(-1.0f);
 	m_sentLeds = 0xffffffff;
 	m_ledsDueMs = 0.0;
@@ -330,6 +347,13 @@ void Fw4WebEditor::timerCallback()
 	{
 		m_sentModel = model;
 		call("setModel", {model});
+	}
+
+	const int input = juce::roundToInt(inputParam()->convertFrom0to1(inputParam()->getValue()));
+	if (input != m_sentInput)
+	{
+		m_sentInput = input;
+		call("setInput", {input});
 	}
 
 	updateLeds();

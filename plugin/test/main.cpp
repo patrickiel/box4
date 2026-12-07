@@ -218,6 +218,99 @@ int main(int argc, char** argv)
 		}
 	}
 
+	// DL4 Digital Delay: Mix fully up is all echo, no dry signal (as the pedal's handbook says). And a signal on the
+	// left only (one cable in Left/Mono) plays on both sides, while a stereo input keeps its sides apart
+	{
+		std::unique_ptr<juce::AudioProcessor> t(createPluginFilter());
+		auto& ft = dynamic_cast<Fw4Processor&>(*t);
+		const int bs = 256;
+		t->setPlayConfigDetails(2, 2, sr, bs);
+		t->setNonRealtime(true);
+		t->prepareToPlay(sr, bs);
+		if (ft.selectUnit(dl4::Product::DL4))
+		{
+			juce::AudioBuffer<float> buf(2, bs);
+			juce::MidiBuffer midi;
+			// a 0.2 s tone after 0.5 s of silence, gL and gR on each side; level of each output side while it plays
+			auto burst = [&](const float _gL, const float _gR, double& _outL, double& _outR, const std::vector<float>* _addR = nullptr)
+			{
+				double eL = 0, eR = 0;
+				int count = 0;
+				const int lat = t->getLatencySamples();
+				for (int pos = 0; pos < static_cast<int>(1.0 * sr); pos += bs)
+				{
+					for (int i = 0; i < bs; ++i)
+					{
+						const double s = (pos + i) / sr - 0.5;
+						const float v = s >= 0 && s < 0.2 ? 0.3f * static_cast<float>(std::sin(2 * M_PI * 440 * s)) : 0.0f;
+						buf.setSample(0, i, _gL * v);
+						buf.setSample(1, i, _gR * v + (_addR ? (*_addR)[static_cast<size_t>(pos + i) % _addR->size()] : 0.0f));
+					}
+					t->processBlock(buf, midi);
+					for (int i = 0; i < bs; ++i)
+					{
+						const double s = (pos + i - lat) / sr - 0.5;
+						if (s >= 0.05 && s < 0.2) { eL += buf.getSample(0, i) * buf.getSample(0, i); eR += buf.getSample(1, i) * buf.getSample(1, i); ++count; }
+					}
+				}
+				_outL = std::sqrt(eL / std::max(1, count));
+				_outR = std::sqrt(eR / std::max(1, count));
+			};
+			auto runFor = [&](double _seconds)
+			{
+				for (int pos = 0; pos < static_cast<int>(_seconds * sr); pos += bs) { buf.clear(); t->processBlock(buf, midi); }
+			};
+			auto set = [&](const char* _id, float _v) { ft.state().getParameter(_id)->setValueNotifyingHost(_v); };
+			runFor(1.5);
+			if (!ft.engaged()) { ft.footswitch(Fw4Processor::FsA, true); ft.footswitch(Fw4Processor::FsA, false); runFor(1.0); }
+			auto* model = ft.state().getParameter("model");
+			model->setValueNotifyingHost(model->convertTo0to1(7.0f));	// Digital Delay
+			runFor(1.0);
+			set(Fw4Processor::KnobIds[0], 0.6f);	// echoes well after the tone
+			set(Fw4Processor::KnobIds[4], 0.5f);
+			runFor(0.5);
+			double half = 0, full = 0, r = 0;
+			burst(1.0f, 1.0f, half, r);
+			set(Fw4Processor::KnobIds[4], 1.0f);
+			runFor(0.5);
+			burst(1.0f, 1.0f, full, r);
+			const bool wet = half > 0.05 && full < 0.001;
+			std::printf("DL4 Mix half / full, dry level while the tone plays: %.4f / %.6f: %s\n", half, full, wet ? "ok" : "FAIL");
+			bad += !wet;
+
+			set(Fw4Processor::KnobIds[4], 0.5f);
+			runFor(0.5);
+			double l = 0;
+			burst(1.0f, 0.0f, l, r);
+			const bool mono = l > 0.05 && std::abs(20 * std::log10(r / l)) < 0.5;
+			std::printf("left input only: out L %.4f R %.4f: %s\n", l, r, mono ? "ok" : "FAIL");
+			burst(1.0f, 0.5f, l, r);
+			const bool stereo = l > 0.05 && std::abs(20 * std::log10(r / l) + 6.02) < 0.5;
+			std::printf("stereo input, right at half: out L %.4f R %.4f: %s\n", l, r, stereo ? "ok" : "FAIL");
+			bad += !mono + !stereo;
+
+			// an unused input with some noise on it is still an empty side; a quiet right side that does play is not
+			std::vector<float> noise(static_cast<size_t>(2.0 * sr));
+			juce::Random rnd(1);
+			for (auto& x : noise) x = 3.0e-5f * (2.0f * rnd.nextFloat() - 1.0f);		// about -90 dBFS
+			burst(1.0f, 0.0f, l, r, &noise);
+			const bool noisy = l > 0.05 && std::abs(20 * std::log10(r / l)) < 0.5;
+			std::printf("left input, right only noise: out L %.4f R %.4f: %s\n", l, r, noisy ? "ok" : "FAIL");
+			burst(1.0f, 0.01f, l, r);
+			const bool quiet = l > 0.05 && std::abs(20 * std::log10(r / l) + 40.0) < 1.0;
+			std::printf("stereo input, right 40 dB down: out L %.4f R %.4f: %s\n", l, r, quiet ? "ok" : "FAIL");
+			bad += !noisy + !quiet;
+
+			// Input Stereo: the left alone stays on the left
+			auto* input = ft.state().getParameter(Fw4Processor::InputId);
+			input->setValueNotifyingHost(input->convertTo0to1(static_cast<float>(Fw4Processor::InputStereo)));
+			burst(1.0f, 0.0f, l, r);
+			const bool apart = l > 0.05 && r < 0.001;
+			std::printf("Input Stereo, left input only: out L %.4f R %.4f: %s\n", l, r, apart ? "ok" : "FAIL");
+			bad += !apart;
+		}
+	}
+
 	const auto units = Fw4Processor::installedUnits();
 
 	// Most of the time the DSP waits, and the machine counts those turns instead of running them

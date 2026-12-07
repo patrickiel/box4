@@ -20,6 +20,10 @@ public:
 	// ADC channel of each knob, in panel order (see dumps/NOTES.md, step 3)
 	static constexpr std::array<int, NumKnobs> KnobAdc{0, 4, 1, 5, 2};
 	static constexpr const char* KnobIds[NumKnobs] = {"knob1", "knob2", "knob3", "knob4", "knob5"};
+	// Input: Auto gives an input side that stays silent the other side's signal (feedEmptySide); Stereo passes both
+	// sides as they come
+	static constexpr const char* InputId = "input";
+	enum Input { InputAuto = 0, InputStereo = 1 };
 
 	// the fourth switch is TAP on the DL4 only: the MM4 and FM4 firmware has a fourth preset on it
 	enum Footswitch { FsA = 1, FsB = 2, FsC = 3, FsTap = 4, FsD = FsTap };
@@ -205,6 +209,13 @@ private:
 	float m_duck = 0.0f;					// share of the unit's input in its output while a model loads, see duckUntil
 	std::vector<float> m_dryL, m_dryR;		// the input, delayed by the reported latency (a ring)
 	size_t m_dryPos = 0;
+	// one cable in the Left/Mono jack: the pedal plays it on both sides. An input side that stays silent while the
+	// other plays is taken for an empty jack, and gets the other's signal (feedEmptySide)
+	std::vector<float> m_srcL, m_srcR;		// the input as the pedal gets it
+	size_t m_silentL = 0, m_silentR = 0;	// host samples each side has been silent for
+	int m_emptySide = 0;					// 0 none, 1 left, 2 right: the side that takes the other's signal
+	float m_fillL = 0.0f, m_fillR = 0.0f;	// share of the other side's signal in each side, ramped
+	void feedEmptySide(const float* _l, const float* _r, int _n, bool _auto);
 
 	// starting a unit: one boot at a time on its own thread, a newer request ends an older one. Units change hands
 	// through these two slots, so that the audio thread never waits and never frees one
