@@ -3,6 +3,12 @@
 What changed for people who use Box4, newest first. Each release has one section, `## <version> (<date>)`;
 its text becomes the release notes.
 
+## 0.3.3 (2026-12-07)
+
+- Fixed: the delay crackled while you turned a knob, any knob on every model. The sound now changes without crackling as you turn.
+- Nothing else changes: the modulation and filter pedals, your projects and your stored presets play as before.
+- There is no 0.3.2 download: this release takes its place.
+
 ## 0.3.2 (2026-12-07)
 
 - Fixed: the delay crackled while you turned a knob, any knob on every model. The sound now changes without crackling as you turn.
