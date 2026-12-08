@@ -3,6 +3,13 @@
 What changed for people who use Box4, newest first. Each release has one section, `## <version> (<date>)`;
 its text becomes the release notes.
 
+## 0.4.0 (2026-12-08)
+
+- New: each knob is named for what it does in the selected model, as in the pedal's manual, on all three pedals. TWEAK A and TWEAK B now say what they change, and hovering a knob tells what it does there. The **Names** button in the top bar switches back to the names printed on the pedal; the choice is kept for every instance.
+- New: knobs that pick one of a few settings, such as filter type, vowel, waveform or number of steps, now turn from setting to setting, with a mark round the knob for each one and the setting's name under it.
+- The wide layout is a little wider, so the longer names stand apart.
+- Your projects and stored presets load and play as before.
+
 ## 0.3.3 (2026-12-07)
 
 - Fixed: the delay crackled while you turned a knob, any knob on every model. The sound now changes without crackling as you turn.
