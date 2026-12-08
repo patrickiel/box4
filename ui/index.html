@@ -34,8 +34,8 @@ body.narrow #stage { width: 700px; height: 790px; }
 /* narrow: the bar's buttons closer together, so that they all fit */
 body.narrow #bar { gap: 6px; }
 body.narrow #bar .name { margin-right: 4px; }
-body.narrow #units button { padding: 6px 9px; }
-body.narrow #add, body.narrow #about, body.narrow #input, body.narrow #names { padding: 6px 8px; }
+body.narrow #units button { padding-inline: 9px; }
+body.narrow #add, body.narrow #about, body.narrow #input, body.narrow #names { padding-inline: 8px; }
 /* Input: one button, Auto or Stereo, and Names: Model or Panel; each as wide as its longer text, so nothing moves */
 #input, #names { display: inline-grid; font: inherit; padding: 6px 12px; border: 1px solid #34363a; border-radius: 3px; background: transparent;
   color: var(--ink); cursor: pointer; white-space: nowrap; }
@@ -157,6 +157,20 @@ body.preview #drop .close { display: block; }
 #legal .close { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: var(--muted);
   font-size: 20px; line-height: 1; padding: 4px 6px; cursor: pointer; }
 #legal .close:hover { color: #fff; }
+
+/* text centred on its capitals, whatever the font: in a box (the bar's buttons, the state pill, Choose files), and
+   beside one, so that it stays on the box's line. Each ends at the top of its capitals and at its baseline, and the
+   boxes' padding grows by what that takes off, so they keep their size. Otherwise the font's ascent and descent
+   place the capitals, and Nimbus Sans, which Linux gives for Helvetica, puts them high. The spans that elide then
+   clip sideways only, or they would cut off the descenders */
+@supports (text-box: trim-both cap alphabetic) {
+  #bar .name, #units button, #input > *, #names > *, #add, #about, #state > *, #hint > *, #note span, #drop .ways > * {
+    text-box: trim-both cap alphabetic; }
+  #units button, #input, #names, #add, #about { padding-block: calc(6px + (1lh - 1cap) / 2); }
+  #state { padding-block: calc(5px + (1lh - 1cap) / 2); }
+  #pick { padding-block: calc(8px + (1lh - 1cap) / 2); }
+  .txt, #note span { overflow: clip visible; }
+}
 </style>
 </head>
 <body>
