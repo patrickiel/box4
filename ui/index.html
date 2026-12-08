@@ -16,7 +16,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 /* Two layouts, and the page takes the one that comes out larger in the window (fit() at the end of the script):
    wide, as on the pedals (selector and knobs side by side), and narrow, for narrower windows (knobs under the
    selector). Each lays out at its own size and scales to fit */
-#stage { position: absolute; left: 50%; top: 50%; width: 900px; height: 640px; transform-origin: 50% 50%;
+#stage { position: absolute; left: 50%; top: 50%; width: 980px; height: 640px; transform-origin: 50% 50%;
   display: flex; flex-direction: column; }
 body.narrow #stage { width: 700px; height: 790px; }
 
@@ -31,12 +31,17 @@ body.narrow #stage { width: 700px; height: 790px; }
 #units button:disabled { opacity: .35; cursor: default; }
 #add, #about { font: inherit; padding: 6px 12px; border: 1px solid #34363a; border-radius: 3px; background: transparent; color: var(--ink); cursor: pointer; }
 #add:hover, #about:hover, #units button:not(:disabled):hover { border-color: #5a5d63; }
-/* Input: one button, Auto or Stereo; as wide as the longer, so nothing moves */
-#input { display: inline-grid; font: inherit; padding: 6px 12px; border: 1px solid #34363a; border-radius: 3px; background: transparent;
+/* narrow: the bar's buttons closer together, so that they all fit */
+body.narrow #bar { gap: 6px; }
+body.narrow #bar .name { margin-right: 4px; }
+body.narrow #units button { padding: 6px 9px; }
+body.narrow #add, body.narrow #about, body.narrow #input, body.narrow #names { padding: 6px 8px; }
+/* Input: one button, Auto or Stereo, and Names: Model or Panel; each as wide as its longer text, so nothing moves */
+#input, #names { display: inline-grid; font: inherit; padding: 6px 12px; border: 1px solid #34363a; border-radius: 3px; background: transparent;
   color: var(--ink); cursor: pointer; white-space: nowrap; }
-#input > * { grid-area: 1 / 1; text-align: left; }
-#input .v { color: var(--muted); }
-#input:hover { border-color: #5a5d63; }
+#input > *, #names > * { grid-area: 1 / 1; text-align: left; }
+#input .v, #names .v { color: var(--muted); }
+#input:hover, #names:hover { border-color: #5a5d63; }
 /* status, under the pedal, by the switches it is about: the pedal's state as a pill, then what the switches do
    about it. Both are as wide as the longest text they can show (hidden .sz copies set the size), so nothing moves
    when the text changes */
@@ -75,7 +80,8 @@ body.narrow #stage { width: 700px; height: 790px; }
 #sel .lead path { fill: none; stroke: var(--ink); stroke-linecap: round; }
 #sel .lead path { stroke-width: 1; opacity: .42; }
 #sel .lead path.on { stroke-width: 1.5; opacity: .95; }
-#knobs { flex: 1; display: flex; justify-content: space-between; padding: 105px 0 0 14px; gap: 6px; }
+/* five equal columns, whatever the names under the knobs: a long name never moves a knob */
+#knobs { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 105px 0 0 8px; gap: 16px; }
 /* narrow: the selector centred on top (its names reach further left than right, hence the shift), the knobs in a
    row under it */
 body.narrow #top { flex-direction: column; align-items: center; height: auto; }
@@ -83,9 +89,11 @@ body.narrow #sel { margin-left: 24px; }
 body.narrow #knobs { width: 100%; flex: none; padding: 14px 0 0; }
 body.narrow #feet { padding-top: 30px; }
 body.narrow .foot .sub { letter-spacing: .02em; }
-.cell { flex: 1 1 0; min-width: 0; text-align: center; display: flex; flex-direction: column; align-items: center; }
-.cell .title { margin-top: 16px; max-width: 100%; font-size: calc(15px * (1 + (var(--m, 1) - 1) / 2)); font-weight: 700; letter-spacing: .03em;
-  line-height: 1.15; text-wrap: balance; }
+.cell { min-width: 0; text-align: center; display: flex; flex-direction: column; align-items: center; }
+/* room for two lines, whatever the model's names, so the row keeps its height; at least as wide as its longest word,
+   so that a word wider than the column stays centred under its knob */
+.cell .title { margin-top: 16px; max-width: 100%; min-width: min-content; font-size: calc(15px * (1 + (var(--m, 1) - 1) / 2));
+  font-weight: 700; letter-spacing: .03em; line-height: 1.15; text-wrap: balance; min-height: 2.3em; }
 .cell .val { margin-top: 6px; height: 18px; font-size: calc(15px * var(--m, 1)); font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .15s; }
 .cell.show .val { opacity: .85; transition: none; }
 .cell .sub { margin-top: 3px; font-size: calc(12px * var(--m, 1)); letter-spacing: .08em; opacity: .7; min-height: 14px; }
@@ -153,6 +161,7 @@ body.preview #drop .close { display: block; }
     <div id="units"></div>
     <span class="gap"></span>
     <button id="input" title="Click to change. Auto: a signal on one input side only, like a guitar on one channel, plays on both sides, as with one cable in the pedal's Left/Mono input. Stereo: left and right stay apart."><span class="sz">Input: Stereo</span><span class="txt">Input: <span class="v">Auto</span></span></button>
+    <button id="names" title="Click to change. Model: each knob is named for what it does in the selected model. Panel: the names printed on the pedal. Either way, hovering a knob tells what it does."><span class="sz">Names: Model</span><span class="sz">Names: Panel</span><span class="txt">Names: <span class="v">Model</span></span></button>
     <button id="add">Add ROMs&hellip;</button>
     <button id="about">About</button>
   </div>
@@ -200,26 +209,139 @@ const UNITS = {
     feet: [["A", "REC / OVERDUB"], ["B", "PLAY / STOP"], ["C", "PLAY ONCE"], ["TAP", "\u00bd SPEED / REVERSE"]],
     models: ["Tube Echo", "Tape Echo", "Multi-Head", "Sweep Echo", "Analog Echo", "Analog w/ Mod", "Lo-Res Delay",
       "Digital Delay", "Digital w/ Mod", "Rhythmic Delay", "Stereo Delays", "Ping Pong", "Reverse",
-      "Dynamic Delay", "Auto-Volume Echo", "Loop Sampler"] },
+      "Dynamic Delay", "Auto-Volume Echo", "Loop Sampler"],
+    // what each knob does: tips are the tooltips; per model, in model order, the knobs that do something else there,
+    // as {knob: [name, tip]} (from the model descriptions in the unit's manual)
+    tips: ["Time from your note to its first repeat", "How many times the echoes repeat", "", "",
+      "Balance of your dry sound and the echoes"],
+    per: [
+      { 2: ["WOW / FLUTTER", "Wow and flutter: how much the emulated tape's speed wavers"],
+        3: ["DRIVE", "Distortion from the tube electronics and tape saturation"] },
+      { 2: ["BASS", "Bass tone control"], 3: ["TREBLE", "Treble tone control"] },
+      { 2: ["HEADS 1 & 2", "Turns playback heads 1 and 2 on and off"],
+        3: ["HEADS 3 & 4", "Turns playback heads 3 and 4 on and off"] },
+      { 2: ["SWEEP SPEED", "Speed of the filter that sweeps over the repeats"],
+        3: ["SWEEP DEPTH", "Depth of the filter sweep; at minimum, no sweep"] },
+      { 2: ["BASS", "Bass tone control"], 3: ["TREBLE", "Treble tone control"] },
+      { 2: ["MOD SPEED", "Speed of the chorus on the echoes (your dry sound is left alone)"],
+        3: ["MOD DEPTH", "Depth of the chorus on the echoes"] },
+      { 2: ["TONE", "Tone of the echoes"], 3: ["BITS", "Resolution of the echoes, from 6 to 24 bits: lower is grittier"] },
+      { 2: ["BASS", "Bass tone control"], 3: ["TREBLE", "Treble tone control"] },
+      { 2: ["MOD SPEED", "Speed of the chorus on the echoes (your dry sound is left alone)"],
+        3: ["MOD DEPTH", "Depth of the chorus on the echoes"] },
+      { 0: ["DELAY TIME", "Note value of the delay, against the quarter notes you tap on TAP"],
+        2: ["MOD SPEED", "Speed of the modulation on the echoes"], 3: ["MOD DEPTH", "Depth of the modulation on the echoes"] },
+      { 0: ["DELAY TIME", "Delay time of the left side"], 1: ["REPEATS", "Repeats of the left side"],
+        2: ["RIGHT TIME", "Delay time of the right side"], 3: ["RIGHT REPEATS", "Repeats of the right side"] },
+      { 0: ["DELAY TIME", "Delay time of the left side, the longer one"],
+        2: ["RIGHT TIME", "Delay time of the right side, as a share of the left: at 12 o'clock the echoes are evenly spaced"],
+        3: ["SPREAD", "Stereo spread of the echoes; at minimum they are mono"] },
+      { 0: ["DELAY TIME", "How far back the reversed sound plays, up to 1.25 s"],
+        2: ["MOD SPEED", "Speed of the modulation on the reversed delay"], 3: ["MOD DEPTH", "Depth of the modulation on the reversed delay"] },
+      { 2: ["THRESHOLD", "How quiet your playing must get before the echoes come through at full volume"],
+        3: ["DUCKING", "How far the echoes are turned down while you play: higher ducks more"] },
+      { 2: ["MOD DEPTH", "Depth of the tape-style wow and flutter on the echoes"],
+        3: ["SWELL TIME", "How long each note takes to swell in, like a volume knob turned up after the pick"] },
+      { 0: ["ECHO TIME", "Delay time of the echo in front of the looper (it is recorded with the loop)"],
+        1: ["ECHO REPEATS", "Repeats of the echo in front of the looper"],
+        2: ["ECHO MOD", "Modulation on the echo in front of the looper"],
+        3: ["ECHO LEVEL", "Level of the echo in front of the looper; at minimum it is off"],
+        4: ["LOOP LEVEL", "Playback level of the loop"] },
+    ] },
   mm4: { label: "MM4", name: "MODULATION", enc: ["#2f5f9c", "#21457a"],
     knobs: ["SPEED", "DEPTH", "TWEAK A", "TWEAK B", "MIX"],
     feet: [["A", ""], ["B", ""], ["C", ""], ["D", ""]],
     models: ["Opto Tremolo", "Bias Tremolo", "Phaser", "Dual Phaser", "Panned Phaser", "Photocell Vibe",
       "Rotary Drum", "Rotary Drum + Horn", "Analog Flanger", "Jet Flanger", "Analog Chorus",
-      "Dimension Chorus", "Tri Chorus", "Pitch Vibrato", "Ring Modulator", "Auto Pan"] },
+      "Dimension Chorus", "Tri Chorus", "Pitch Vibrato", "Ring Modulator", "Auto Pan"],
+    tips: ["Speed of the modulation", "Intensity of the modulation", "", "", "Balance of your dry sound and the effect"],
+    per: [
+      { 2: ["SHAPE", "Shape of the tremolo, from a gentle pulse to a hard throb"],
+        3: ["SENSITIVITY", "How much your playing level sets the rate: louder plays faster, softer slower"] },
+      { 2: ["WAVEFORM", "Waveform of the tremolo"],
+        3: ["SENSITIVITY", "How much your playing level sets the rate: louder plays faster, softer slower"] },
+      { 2: ["FEEDBACK", "Feedback of the phaser; DEPTH at maximum with FEEDBACK and STAGES at minimum is the classic sound"],
+        3: ["STAGES", "Number of phase stages: 4, 8, 12 or 16"] },
+      { 2: ["FEEDBACK", "Feedback of the phasers"], 3: ["WAVEFORM", "Waveform of the sweep: sine or square"] },
+      { 0: ["SPEED", "Speed of the phaser"],
+        2: ["OUTPUT", "Where the phaser goes: left only, centre or right only"], 3: ["PAN SPEED", "Speed of the panner"] },
+      { 2: ["FEEDBACK", "Feedback of the vibe"],
+        3: ["SENSITIVITY", "How much your playing level sets the rate: louder plays faster, softer slower"],
+        4: ["MIX", "Balance of your dry sound and the effect; fully wet for vibrato"] },
+      { 2: ["TONE", "Tone of the rotating drum"], 3: ["DRIVE", "Overdrive of the amplifier driving the drum"] },
+      { 1: ["DRUM DEPTH", "Depth of the rotating drum"], 2: ["HORN DEPTH", "Depth of the spinning horn"],
+        3: ["DRIVE", "Overdrive of the cabinet"] },
+      { 2: ["FEEDBACK", "Feedback of the flanger"], 3: ["MANUAL", "Manual: the delay time the flanging sweeps around"] },
+      { 1: ["SWEEP RANGE", "How wide the flanging sweeps"], 2: ["FEEDBACK", "Feedback of the flanger"],
+        3: ["MANUAL", "Manual: the delay time the flanging sweeps around"] },
+      { 2: ["MODE", "A two-position switch: chorus or vibrato"], 3: ["TONE", "Tone of the chorus"] },
+      { 0: ["SWITCH 1", "A two-position switch; the four switches on and off in combination give the speed and depth"],
+        1: ["SWITCH 2", "A two-position switch; the four switches on and off in combination give the speed and depth"],
+        2: ["SWITCH 3", "A two-position switch; the four switches on and off in combination give the speed and depth"],
+        3: ["SWITCH 4", "A two-position switch; the four switches on and off in combination give the speed and depth"] },
+      { 1: ["DEPTH 1", "Depth of chorus circuit 1"], 2: ["DEPTH 2", "Depth of chorus circuit 2"],
+        3: ["DEPTH 3", "Depth of chorus circuit 3"] },
+      { 2: ["RISE TIME", "How long the vibrato takes to come up to speed when it is switched on"],
+        3: ["SENSITIVITY", "How much your playing level sets the rate: louder plays faster, softer slower"] },
+      { 2: ["SHAPE", "Waveform of the modulation, from sine to square"],
+        3: ["AM / FM", "Kind of modulation: amplitude (AM), frequency (FM) or in between"] },
+      { 1: ["DEPTH", "How far the sound pans; the panning needs a stereo output, in mono it is a tremolo"],
+        2: ["WAVEFORM", "Waveform of the panning, from smooth to bouncing"],
+        3: ["SENSITIVITY", "How much your playing level sets the rate: louder plays faster, softer slower"] },
+    ] },
   fm4: { label: "FM4", name: "FILTER", enc: ["#6b3f8e", "#4e2c6b"],
     knobs: ["FREQ", "Q", "SPEED", "MODE", "MIX"],
     feet: [["A", ""], ["B", ""], ["C", ""], ["D", ""]],
     models: ["Env Filter Down", "Env Filter Up", "Step Filter", "Random Filter", "Vowel Filter",
       "Vowel Envelope", "Pulse Filter", "Spinning Wah", "Trail Filter", "Slow Filter",
-      "Octave Synth", "Square Synth", "Attack Synth", "String Synth", "Growl Synth", "Q Filter"] },
+      "Octave Synth", "Square Synth", "Attack Synth", "String Synth", "Growl Synth", "Q Filter"],
+    tips: ["Frequency of the filter", "Width of the filter", "", "", "Balance of your dry sound and the effect"],
+    per: [
+      { 0: ["RANGE", "How far apart the low and high points of the sweep are"],
+        2: ["FOCUS", "Focus of the filter: high or low frequencies"], 3: ["TYPE", "Type of filter: low pass (cuts the highs), band pass (keeps the mids) or high pass (cuts the bass)"] },
+      { 0: ["RANGE", "How far apart the low and high points of the sweep are"],
+        2: ["FOCUS", "Focus of the filter: high or low frequencies"], 3: ["TYPE", "Type of filter: low pass (cuts the highs), band pass (keeps the mids) or high pass (cuts the bass)"] },
+      { 0: ["PATTERN", "Pattern of filter positions the sequence steps through; turn slowly to find one"],
+        2: ["SPEED", "Rate at which the sequence steps through the filters"],
+        3: ["STEPS", "Number of steps in the sequence, from 2 to 9"] },
+      { 0: ["FREQ", "Frequency area where the filter changes your tone"],
+        2: ["SPEED", "Rate of the random filter changes"], 3: ["TYPE", "Type of filter: low pass (cuts the highs), band pass (keeps the mids) or high pass (cuts the bass)"] },
+      { 0: ["START VOWEL", "Vowel it starts on: a, e, i, o or u"], 1: ["STOP VOWEL", "Vowel it ends on: a, e, i, o or u"],
+        2: ["SPEED", "How long it takes to speak from one vowel to the other, in the automatic settings"],
+        3: ["MODE", "One of four automatic settings, or Pedal, for an expression pedal to move between the vowels"] },
+      { 0: ["START VOWEL", "Vowel it starts on: a, e, i, o or u"], 1: ["STOP VOWEL", "Vowel it ends on: a, e, i, o or u"],
+        2: ["SPEED", "How long it takes to speak from one vowel to the other, at each note you play"],
+        3: ["MODE", "UP: from the start vowel to the stop vowel; UP & RETURN: there and back again"] },
+      { 0: ["FREQ", "Frequency the filter emphasises"],
+        1: ["Q", "Width of the filter: the emphasis, from purring to howling"],
+        2: ["SPEED", "Rate of the pulsing"], 3: ["WAVEFORM", "Shape of the pulsing: ramp up, ramp down, triangle or square"] },
+      { 0: ["RANGE", "Range of the wah sweep"], 2: ["SPEED", "Speed of the two opposite wahs sweeping (left and right)"],
+        3: ["SENSITIVITY", "How much your playing level sets the speed: louder plays faster, softer slower"] },
+      { 0: ["RANGE", "Range of the seven filters chasing each other"], 1: ["Q", "Width of the filters"],
+        2: ["SPEED", "Rate of the filter movement"], 3: ["GAIN", "Overall gain"] },
+      { 0: ["FREQ", "Frequency where the filter starts rolling off the highs"],
+        1: ["Q", "Width of the filter: a sharp boost where the highs roll off"],
+        2: ["SPEED", "Speed of the filter sweep at each note"],
+        3: ["DIRECTION", "UP: from dark to bright; DOWN: from bright to dark"] },
+      { 0: ["HARMONICS", "Filter content: adds second-order harmonics"], 1: ["Q", "Width of the filters, from mild to wild"],
+        2: ["VIB SPEED", "Rate of the vibrato"], 3: ["VIB DEPTH", "Depth of the vibrato"] },
+      { 0: ["FREQ", "Frequency of the filter: how bright the sound is"],
+        1: ["Q", "Width of the filter: how much the frequency is emphasised"],
+        2: ["WAVEFORM", "One of eight synth waveforms"], 3: ["PITCH", "Pitch of the synth"] },
+      { 0: ["FREQ", "Frequency the filter sweeps to"], 1: ["WAVEFORM", "Synth waveform: square, pulse width modulation or ramp"],
+        2: ["ATTACK", "Time the filter takes to reach its frequency"], 3: ["PITCH", "Pitch of the synth, over two octaves"] },
+      { 0: ["TONE", "Low-pass tone control"], 1: ["ATTACK", "Attack time"], 2: ["PWM SPEED", "Speed of the pulse width modulation, a vibrato-like pulse"], 3: ["PITCH", "Pitch of the synth, over two octaves"] },
+      { 2: ["PWM SPEED", "Speed of the pulse width modulation, a vibrato-like pulse"], 3: ["PITCH", "Pitch of the synth, over two octaves"] },
+      { 0: ["FREQ", "Frequency of the filter, like the position of a wah pedal"],
+        2: ["GAIN", "How much boost the effect gives"], 3: ["TYPE", "Type of filter: low pass (cuts the highs), band pass (keeps the mids) or high pass (cuts the bass)"] },
+    ] },
 };
-const S = { unit: "dl4", installed: {}, versions: {}, model: 7, k: [0.5, 0.5, 0.5, 0.5, 0.5], leds: ["off", "off", "off", "off"], input: 0 };
+const S = { unit: "dl4", installed: {}, versions: {}, model: 7, k: [0.5, 0.5, 0.5, 0.5, 0.5], leds: ["off", "off", "off", "off"], input: 0, names: true };
 const $ = (q) => document.querySelector(q);
 
 // ---------------------------------------------------------------- host bridge
 // UI -> host: event "box4" {type: param {id, value}, gesture {id, begin}, model {value}, switch {index, down},
-//   input {value: 0 Auto, 1 Stereo}, unit {id}, addRoms {}, romData {name, data (base64)} for every file of a drop, then romDone {}}
+//   input {value: 0 Auto, 1 Stereo}, names {value: true for the model's knob names, false for the panel's}, unit {id}, addRoms {}, romData {name, data (base64)} for every file of a drop, then romDone {}}
 // Host -> UI: event "box4" {fn, args} -> window.box4[fn](...args)
 const bridge = (() => {
   const j = window.__JUCE__;
@@ -270,10 +392,10 @@ function buildSelector() {
 function buildKnobs() {
   const box = $("#knobs");
   box.innerHTML = "";
-  UNITS[S.unit].knobs.forEach((name, i) => {
+  UNITS[S.unit].knobs.forEach((_, i) => {
     const c = document.createElement("div");
     c.className = "cell";
-    c.innerHTML = `<div class="knob" data-i="${i}"><div class="ptr"></div></div><div class="title">${name}</div><div class="val"></div>`;
+    c.innerHTML = `<div class="knob" data-i="${i}"><div class="ptr"></div></div><div class="title"></div><div class="val"></div>`;
     box.appendChild(c);
     const k = c.querySelector(".knob");
     let y0 = 0, v0 = 0;
@@ -300,6 +422,17 @@ function buildKnobs() {
     k.addEventListener("wheel", (e) => { e.preventDefault(); setKnob(i, Math.min(1, Math.max(0, S.k[i] - Math.sign(e.deltaY) * 0.02)), true); }, { passive: false });
   });
   S.k.forEach((v, i) => renderKnob(i));
+  renderKnobTitles();
+}
+// a knob's name and tooltip for the selected model: what it does there, where the unit says. With Names: Panel the
+// knob keeps the name printed on the pedal, and only the tooltip follows the model
+function renderKnobTitles() {
+  const u = UNITS[S.unit], per = (u.per && u.per[S.model]) || {};
+  document.querySelectorAll("#knobs .cell").forEach((c, i) => {
+    const [name, tip] = per[i] || [u.knobs[i], (u.tips && u.tips[i]) || ""];
+    c.querySelector(".title").textContent = S.names ? name : u.knobs[i];
+    c.title = tip;
+  });
 }
 
 function buildFeet() {
@@ -356,6 +489,7 @@ function setModel(i, fromUi) {
   $("#selknob .ptr").style.transform = `rotate(${selAngle(i)}deg)`;
   document.querySelectorAll("#sel .lab").forEach((el, n) => el.classList.toggle("on", n === i));
   document.querySelectorAll("#sel .lead path").forEach((el, n) => el.classList.toggle("on", n === i));
+  renderKnobTitles();
   if (fromUi) bridge.send("model", { value: i });
 }
 function renderLeds() {
@@ -403,6 +537,17 @@ $("#input").addEventListener("click", () => {
   bridge.send("input", { value: S.input });
 });
 renderInput();
+
+// ---------------------------------------------------------------- Names: Model / Panel
+function renderNames() {
+  $("#names .v").textContent = S.names ? "Model" : "Panel";
+  renderKnobTitles();
+}
+$("#names").addEventListener("click", () => {
+  S.names = !S.names;
+  renderNames();
+  bridge.send("names", { value: S.names });
+});
 
 // ---------------------------------------------------------------- ROMs: button and drag & drop
 for (const b of ["#add", "#pick"]) $(b).addEventListener("click", () => bridge.send("addRoms"));
@@ -498,6 +643,8 @@ window.box4 = {
   setParam: (i, v) => setKnob(i, v, false),
   // Input: 0 Auto, 1 Stereo
   setInput: (v) => { S.input = v; renderInput(); },
+  // knob names: true, the selected model's; false, the panel's (a setting of the plugin, kept for every instance)
+  setNames: (on) => { S.names = !!on; renderNames(); },
   // files dragged over the plugin window where the host sees the drag, not the page (Linux)
   setDragging: (on) => document.body.classList.toggle("dragging", !!on),
   setModel: (i) => setModel(i, false),
@@ -529,7 +676,7 @@ if (bridge.live && window.__JUCE__.backend.addEventListener)
 
 // ---------------------------------------------------------------- scaling and boot
 // the size each layout lays out at, with a margin round it (the plugin's window sizes are in WebEditor.cpp)
-const LAYOUTS = { wide: [940, 670], narrow: [740, 820] };
+const LAYOUTS = { wide: [1020, 670], narrow: [740, 820] };
 function fit() {
   const scale = ([w, h]) => Math.min(innerWidth / w, innerHeight / h);
   const narrow = scale(LAYOUTS.narrow) > scale(LAYOUTS.wide);

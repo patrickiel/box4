@@ -53,7 +53,7 @@ private:
 
 	// what the page shows, to send only changes
 	std::array<float, Fw4Processor::NumKnobs> m_sentKnobs{};
-	int m_sentModel = -1, m_sentProduct = -2, m_sentInput = -1;
+	int m_sentModel = -1, m_sentProduct = -2, m_sentInput = -1, m_sentNames = -1;
 	uint32_t m_sentLeds = 0xffffffff, m_sentInstalled = 0xffffffff;	// LEDs: the state once every change sent is due
 	double m_ledsDueMs = 0.0;				// when the last change sent is due
 	juce::String m_sentStatus;

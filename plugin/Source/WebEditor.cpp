@@ -12,7 +12,7 @@ namespace
 	// The page has two layouts, wide (selector and knobs side by side) and narrow (knobs under the selector), and
 	// takes the one that comes out larger in the window, scaled to fit: these are their sizes, margin included
 	// (LAYOUTS in ui/index.html). The window opens wide, at 80%, and may take any shape
-	constexpr int g_wideW = 940, g_wideH = 670, g_narrowH = 820;
+	constexpr int g_wideW = 1020, g_wideH = 670, g_narrowH = 820;
 
 
 	std::vector<std::byte> pageBytes()
@@ -178,6 +178,11 @@ void Fw4WebEditor::onUiEvent(const juce::var& _msg)
 		p->endChangeGesture();
 		m_sentInput = v;
 	}
+	else if (type == "names")
+	{
+		Fw4Processor::setModelKnobNames(static_cast<bool>(_msg["value"]));
+		m_sentNames = static_cast<bool>(_msg["value"]) ? 1 : 0;
+	}
 	else if (type == "switch")
 	{
 		const int index = juce::jlimit(0, 3, static_cast<int>(_msg["index"]));
@@ -260,6 +265,7 @@ void Fw4WebEditor::pushAll()
 	m_sentProduct = -2;
 	m_sentModel = -1;
 	m_sentInput = -1;
+	m_sentNames = -1;
 	m_sentKnobs.fill(-1.0f);
 	m_sentLeds = 0xffffffff;
 	m_ledsDueMs = 0.0;
@@ -354,6 +360,13 @@ void Fw4WebEditor::timerCallback()
 	{
 		m_sentInput = input;
 		call("setInput", {input});
+	}
+
+	// one setting for every instance: another editor that changes it changes this one too
+	if (const int names = Fw4Processor::modelKnobNames() ? 1 : 0; names != m_sentNames)
+	{
+		m_sentNames = names;
+		call("setNames", {names == 1});
 	}
 
 	updateLeds();

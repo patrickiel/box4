@@ -68,6 +68,17 @@ juce::PropertiesFile& Fw4Processor::settings()
 	return file;
 }
 
+bool Fw4Processor::modelKnobNames()
+{
+	return settings().getBoolValue("modelKnobNames", true);
+}
+
+void Fw4Processor::setModelKnobNames(const bool _on)
+{
+	settings().setValue("modelKnobNames", _on);
+	settings().saveIfNeeded();
+}
+
 void Fw4Processor::setSettingsFile(const juce::File& _file)
 {
 	g_settingsFile = _file;

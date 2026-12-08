@@ -110,6 +110,11 @@ public:
 	static juce::StringArray modelNames(dl4::Product _p);
 	static juce::StringArray knobNames(dl4::Product _p);
 
+	// the editor names the knobs for what they do in the selected model (true, the default) or as the pedal's panel
+	// does. One setting for every instance, kept in the settings file
+	static bool modelKnobNames();
+	static void setModelKnobNames(bool _on);
+
 	// tests: the file that keeps the units' memories from one run to the next, in place of the user's own. To be
 	// called before the first instance exists
 	static void setSettingsFile(const juce::File& _file);
