@@ -115,16 +115,6 @@ The results are in `plugin/build/FW4_artefacts/Release/`: the VST3 and the stand
 | `plugin/` | The JUCE plugin: audio, resampling, ROM library, and the WebView editor. |
 | `ui/index.html` | The editor page. Open it in a browser to preview it (`?unit=mm4&demo`). |
 | `tools/` | Analysis scripts used while reverse-engineering. |
-| `docs/` | README screenshots, rendered from the editor page in demo mode (see below). |
-
-To redo the screenshots, serve `ui/` (for example `python3 -m http.server 8765` inside it) and run:
-
-```sh
-for u in dl4 mm4 fm4; do
-  google-chrome --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=940,670 \
-    --screenshot="docs/$u.png" "http://127.0.0.1:8765/index.html?demo&unit=$u"
-done
-```
 
 ## Legal
 
